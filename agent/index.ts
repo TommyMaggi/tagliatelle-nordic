@@ -27,6 +27,13 @@ export async function getVersions(q: {
 const incomplete = (which: string) =>
   new AgentError(422, "page_text_incomplete", `The ${which} page could not be read completely, so we did not compare it`);
 
+/** A copy taken after the asked date cannot show what the page said on that date. Copies from the same day are fine. */
+function refuseLaterCopy(acquiredAt: string, asOf: string) {
+  if (Date.parse(acquiredAt) >= Math.floor(Date.parse(asOf) / 86_400_000 + 1) * 86_400_000) {
+    throw new AgentError(422, "snapshot_after_as_of", "The saved copy is newer than the date you asked about");
+  }
+}
+
 /** Three more reads in parallel; keeps the longest complete one. */
 async function readAgain(keenable: KeenableSession, url: string, pastText: string) {
   const reads = await Promise.allSettled([1, 2, 3].map(() => keenable.fetchLive(url)));
@@ -50,10 +57,12 @@ export async function createAudit(
   clauses_total: number;
 }> {
   const { hostname } = await assertPublicUrl(q.url);
+  refuseLaterCopy(q.acquired_at, q.as_of);
   const audit_id = newId("aud_");
   const keenable = new KeenableSession(audit_id);
 
   const [past, firstRead] = await Promise.all([keenable.fetchPast(q.url, q.acquired_at), keenable.fetchLive(q.url)]);
+  refuseLaterCopy(past.acquired_at, q.as_of);
   if (looksDamaged(past.text)) throw incomplete("saved");
   const live = looksDamaged(firstRead.text, past.text) ? await readAgain(keenable, q.url, past.text) : firstRead;
 
