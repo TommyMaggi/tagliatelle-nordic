@@ -39,6 +39,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ url, as_of, acquired_at }),
     }),
+  /** Steps the server has really finished for the audit that is running. */
+  progress: (url: string, acquired_at: string) =>
+    call<{ done: string[] }>("/api/audit/progress", { method: "POST", body: JSON.stringify({ url, acquired_at }) }).then((r) => r.done),
   checkout: (audit_id: string, url: string, as_of: string, plan: "single" | "pack5") =>
     call<{ checkout_url: string }>("/api/checkout", {
       method: "POST",

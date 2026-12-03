@@ -6,6 +6,7 @@ import { AgentError } from "./errors.ts";
 import { KeenableSession } from "./keenable.ts";
 import { explainChanges } from "./llm.ts";
 import { type OlderAddress, olderAddresses } from "./older.ts";
+import { startProgress, type Step } from "./progress.ts";
 import { loadAudit, saveAudit } from "./store.ts";
 import { assertPublicUrl } from "./url.ts";
 
@@ -53,6 +54,15 @@ async function readAgain(keenable: KeenableSession, url: string, pastText: strin
 export async function createAudit(
   q: { url: string; as_of: string; acquired_at: string },
   explain: typeof explainChanges = explainChanges,
+): ReturnType<typeof runAudit> {
+  const progress = startProgress(q.url, q.acquired_at);
+  return runAudit(q, explain, progress.done).finally(progress.end);
+}
+
+async function runAudit(
+  q: { url: string; as_of: string; acquired_at: string },
+  explain: typeof explainChanges,
+  done: (step: Step) => void,
 ): Promise<{
   audit_id: string;
   preview: Clause[];
@@ -65,10 +75,14 @@ export async function createAudit(
   const audit_id = newId("aud_");
   const keenable = new KeenableSession(audit_id);
 
-  const [past, firstRead] = await Promise.all([keenable.fetchPast(q.url, q.acquired_at), keenable.fetchLive(q.url)]);
+  const [past, firstRead] = await Promise.all([
+    keenable.fetchPast(q.url, q.acquired_at).then((p) => (done("snapshot"), p)),
+    keenable.fetchLive(q.url),
+  ]);
   refuseLaterCopy(past.acquired_at, q.as_of);
   if (looksDamaged(past.text)) throw incomplete("saved");
   const live = looksDamaged(firstRead.text, past.text) ? await readAgain(keenable, q.url, past.text) : firstRead;
+  done("today");
 
   const context = keenable
     .searchPast(`${past.title ?? hostname} changes announcement`, hostname.replace(/^www\./, ""), past.acquired_at)
@@ -76,6 +90,7 @@ export async function createAudit(
       console.warn("[agent] context search failed:", e.message);
       return [];
     });
+  void context.then(() => done("context"));
   const diff = comparePassages(past.text, live.text);
   const diffInput = { url: q.url, acquired_at: past.acquired_at, ...diff };
   const unchangedLlm: Bundle["llm"] =
@@ -99,6 +114,7 @@ export async function createAudit(
     throw new AgentError(502, "quotes_not_verified", "No clause could be verified against the page text. Try again.");
   }
 
+  done("diff");
   const bundle: Bundle = {
     url: q.url,
     as_of: q.as_of,

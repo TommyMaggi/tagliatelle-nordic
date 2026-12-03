@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { checkClauses, comparePassages } from "../diff.ts";
 import { assertPublicUrl, createAudit, getAudit, getVersions } from "../index.ts";
 import { withoutLocale } from "../older.ts";
+import { getProgress } from "../progress.ts";
 
 const PAST = "# Refunds\nYou can ask for a refund within 30 days. Support is free.\nFee: 2.9% per sale.";
 const LIVE = "## Refunds\n\nAll sales are final. Support is **free**.\n\nFee: 3.4% per sale.\n\nWe may train AI on your data.";
@@ -222,4 +223,15 @@ test("an address with no copy on the date gets suggestions, never an automatic p
   assert.deepEqual(none, { url: "https://example.com/it-IT/", versions: [], alternatives: [] });
   // Without `to` nothing extra is looked up.
   assert.deepEqual(await getVersions({ url: "https://example.com/it-IT/" }), { url: "https://example.com/it-IT/", versions: [] });
+});
+
+test("the progress shows only steps that are really finished", async () => {
+  fakeKeenable();
+  let during: string[] = [];
+  await createAudit(input, async () => {
+    during = getProgress(input.url, input.acquired_at);
+    return explain();
+  });
+  assert.ok(during.includes("snapshot") && during.includes("today") && !during.includes("diff"), during.join());
+  assert.deepEqual(getProgress(input.url, input.acquired_at), []); // cleared at the end
 });
