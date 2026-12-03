@@ -174,3 +174,23 @@ blockquote { margin: 0; font-size: 14px; line-height: 1.5; border-radius: 6px; p
   .controls-btn { font-size: 12px; padding: 4px 10px; }
   .hero h1 { font-size: 34px; }
 }
+
+/* Pencil-rewind direction: technical grid and typewriter labels */
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(rgba(24, 24, 27, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(24, 24, 27, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.type, .form label, .clause-head, .badge, .receipt dt, .testmode, .seal-qr figcaption, .steps li, .chip,
+.controls-btn, .foot, .verdict .receipt dt {
+  font-family: var(--mono-font);
+}
+.form label, .receipt dt, .clause-head { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+.badge { letter-spacing: 0.06em; }
+.row strong, .receipt dd, .ticker { font-variant-numeric: tabular-nums; }
+.row strong { font-family: var(--mono-font); font-weight: 700; color: var(--accent); }
+.card { box-shadow: none; }
+.hero h1 { font-weight: 800; letter-spacing: -0.035em; }
+.verdict h2::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; vertical-align: middle; background: currentColor; }
