@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Clauses, { NOT_NOW, NOT_THEN, Quote } from "../components/Clauses";
 import SealQr from "../components/SealQr";
-import { api, ApiError, closestVersion, explain, fmtDate, unitEconomics, type Audit, type Clause, type Version } from "../lib/api";
+import { api, closestVersion, explain, fmtDate, type Audit, type Clause, type Version } from "../lib/api";
 
 // Pre-tested on Keenable Time Machine (docs/DEMO.md). A judge can type any other public page.
 // Verified demo cases (docs/VERIFIED_DEMO_CASES.md): real saved copies and real changes on Keenable Time Machine.
@@ -44,7 +44,7 @@ function AuditFlow() {
   const [stepsDone, setStepsDone] = useState<string[]>([]);
   const [auditId, setAuditId] = useState<string | null>(null);
   const [preview, setPreview] = useState<Clause[]>([]);
-  const [previewMeta, setPreviewMeta] = useState<{ acquired_at?: string; keenable_cost_usd?: string; clauses_total?: number; seconds: number } | null>(null);
+  const [previewMeta, setPreviewMeta] = useState<{ acquired_at?: string; clauses_total?: number } | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
   const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key?: string; license_key_hint?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +63,6 @@ function AuditFlow() {
   const asOfIso = `${asOf}T00:00:00Z`;
 
   const [versionsUrl, setVersionsUrl] = useState<string | null>(null);
-  const [plan, setPlan] = useState<"single" | "pack5">("single");
 
   const fail = (e: unknown, back: Phase = "error") => {
     setPhase(back);
@@ -155,13 +154,12 @@ function AuditFlow() {
     try {
       const effectiveAsOf = picked.acquired_at.slice(0, 10) > asOf ? `${picked.acquired_at.slice(0, 10)}T00:00:00Z` : asOfIso;
       const r = await api.audit(versionsUrl, effectiveAsOf, picked.acquired_at);
-      const seconds = (Date.now() - t0) / 1000;
       running = false;
       setStepsDone(STEPS.map((s) => s.id));
       await new Promise((done) => setTimeout(done, 600)); // let the last circle fill before the result appears
       setAuditId(r.audit_id);
       setPreview(r.preview);
-      setPreviewMeta({ acquired_at: r.acquired_at, keenable_cost_usd: r.keenable_cost_usd, clauses_total: r.clauses_total, seconds });
+      setPreviewMeta({ acquired_at: r.acquired_at, clauses_total: r.clauses_total });
       setPhase("preview");
     } catch (e) {
       fail(e, "idle");
@@ -176,7 +174,6 @@ function AuditFlow() {
     if (!auditId || !versionsUrl) return;
     setError(null);
     setPayError(null);
-    setPlan(plan);
     setPhase("paying");
     try {
       const r = await api.checkout(auditId, versionsUrl, asOfIso, plan);
@@ -205,10 +202,7 @@ function AuditFlow() {
         if (attempt !== sealAttempt.current) return;
         const s = await api.paymentStatus(id);
         if (attempt !== sealAttempt.current) return;
-        if (s.paid) {
-          if (s.plan === "pack5") setPlan("pack5");
-          break;
-        }
+        if (s.paid) break;
         await new Promise((r) => setTimeout(r, 1500));
         if (i === 39) throw new Error("CREEM has not confirmed the payment yet. Try again in a minute.");
       }
@@ -281,8 +275,6 @@ function AuditFlow() {
   );
 
   const bundle = audit?.bundle ?? null;
-  const price = plan === "pack5" ? 99 / 5 : 29;
-  const econ = bundle ? unitEconomics(Number(bundle.keenable_cost_usd) || 0, 0, price) : null;
   const verifyHref =
     // The link carries only the seal id: a license key in a URL would let anyone spend a pack's remaining seals.
     seal && `/verify?instance_id=${encodeURIComponent(seal.instance_id)}&audit_id=${encodeURIComponent(auditId ?? "")}`;
@@ -439,19 +431,6 @@ function AuditFlow() {
               ? "No changes to terms, prices or policies"
               : `Free preview: ${preview.length}${previewMeta?.clauses_total != null ? ` of ${previewMeta.clauses_total}` : ""} changes`}
           </h2>
-          {previewMeta?.keenable_cost_usd !== undefined && (() => {
-            const e = unitEconomics(Number(previewMeta.keenable_cost_usd) || 0, 0);
-            return (
-              <div className="ticker">
-                <span>This audit: {previewMeta.seconds.toFixed(1)} s</span>
-                <span>Keenable ${e.keenable.toFixed(3)}</span>
-                <span>CREEM fee ${e.creem.toFixed(2)}</span>
-                <span>Price ${e.price.toFixed(2)}</span>
-                <strong>Gross margin {(e.margin * 100).toFixed(1)}%</strong>
-                <span className="muted">Demo economics · price before VAT · AI cost not included</span>
-              </div>
-            );
-          })()}
           {previewMeta?.clauses_total === 0 && (
             <p className="muted">
               We compared the version of {fmtDate(previewMeta.acquired_at ?? asOfIso)} with today and found no change that affects a customer. Marketing text and layout are not compared.
@@ -617,18 +596,6 @@ function AuditFlow() {
             </dl>
             <SealQr path={verifyHref!} />
           </div>
-          {econ && (
-            <details className="econ">
-              <summary>Demo economics</summary>
-              <div className="ticker">
-                <span>Keenable ${econ.keenable.toFixed(3)}</span>
-                <span>CREEM fee ${econ.creem.toFixed(2)}</span>
-                <span>Price ${econ.price.toFixed(2)}{plan === "pack5" ? " (pack of 5)" : ""}</span>
-                <strong>Gross margin {(econ.margin * 100).toFixed(1)}%</strong>
-                <span className="muted">Demo economics · price before VAT · AI cost not included</span>
-              </div>
-            </details>
-          )}
           <p className="muted">Shows this dossier is unchanged since sealing; not legal advice.</p>
           <Clauses clauses={bundle.clauses} beforeLabel={fmtDate(bundle.acquired_at)} afterLabel="Today" />
           {bundle.context.length > 0 && (
