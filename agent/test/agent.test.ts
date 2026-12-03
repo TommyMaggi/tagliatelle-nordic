@@ -90,7 +90,8 @@ test("createAudit saves the full dossier and getAudit hides it until sealed", as
   assert.equal(saved.bundle.keenable_request_ids.length, 3);
   assert.equal((await getAudit(audit_id))!.bundle, null);
 
-  writeFileSync(path, JSON.stringify({ ...saved, status: "sealed" }));
+  writeFileSync(path, JSON.stringify({ ...saved, status: "sealed", license_key: "AAAAA-BBBBB-12345" }));
+  assert.equal((await getAudit(audit_id))!.license_key, "…2345");
   assert.equal((await getAudit(audit_id))!.bundle!.past_text, PAST);
 });
 
@@ -134,4 +135,63 @@ test("private and local URLs are blocked", async () => {
     await assert.rejects(assertPublicUrl(url), { code: "url_not_public", status: 400 }, url);
   }
   assert.equal((await assertPublicUrl("https://openai.com/policies/terms-of-use")).hostname, "openai.com");
+});
+
+test("retries with Claude when Verda returns only unverified quotes", async () => {
+  const prevKey = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  try {
+    fakeKeenable();
+    const calls: (boolean | undefined)[] = [];
+    const retryExplain = async (_i: any, opts?: { forceClaude?: boolean }) => {
+      calls.push(opts?.forceClaude);
+      if (!opts?.forceClaude) {
+        return { clauses: [{ ...REFUND, before: "Invented Verda quote." }], llm: { provider: "verda" as const, model: "deepseek-4-1-flash-1017" } };
+      }
+      return { clauses: [REFUND], llm: { provider: "claude" as const, model: "claude-opus-5-5" } };
+    };
+    const { audit_id, clauses_total } = await createAudit(input, retryExplain);
+    assert.deepEqual(calls, [undefined, true]);
+    assert.equal(clauses_total, 1);
+    const saved = JSON.parse(readFileSync(join(process.env.DATA_DIR!, "audits", `${audit_id}.json`), "utf8"));
+    assert.equal(saved.bundle.llm.provider, "claude");
+  } finally {
+    if (prevKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = prevKey;
+  }
+});
+
+test("skips LLM when past and live passages have no differences", async () => {
+  fakeKeenable({
+    "/v1/fetch": { results: [{ title: "Terms", content: PAST, stale: false, usage: { cost: { amount_decimal: "0.004" } } }] },
+  });
+  let called = false;
+  const { clauses_total } = await createAudit(input, async () => {
+    called = true;
+    return { clauses: [REFUND], llm: { provider: "claude" as const, model: "fake" } };
+  });
+  assert.equal(called, false);
+  assert.equal(clauses_total, 0);
+});
+
+test("a page that was read incompletely is refused, not certified", async () => {
+  const live = (content: string) => ({ "/v1/fetch": { results: [{ content, stale: false, usage: {} }] } });
+  const lostBold = "For local files (“”) and cloud files (“”) see “”. Your Local Content is reviewed by us.";
+  const calls = fakeKeenable(live(lostBold));
+  await assert.rejects(createAudit(input, explain), { code: "page_text_incomplete", status: 422 });
+  assert.equal(calls.filter((c) => c.path === "/v1/fetch").length, 4);
+  fakeKeenable(live("Terms"));
+  await assert.rejects(createAudit(input, explain), { code: "page_text_incomplete" });
+});
+
+test("a missing Claude key is reported as such", async () => {
+  const saved = { ...process.env };
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.LLM_PROVIDER;
+  try {
+    fakeKeenable();
+    await assert.rejects(createAudit(input), { code: "missing_llm_key", status: 503 });
+  } finally {
+    Object.assign(process.env, saved);
+  }
 });

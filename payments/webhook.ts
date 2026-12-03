@@ -1,4 +1,5 @@
 // CREEM webhook verification: header `creem-signature` = hex HMAC-SHA256 of the raw body, keyed with the webhook secret.
+import { licenseKeysOfCheckout } from "./creem.ts";
 // Verify on the raw body BEFORE parsing. CREEM retries up to 5 times, so callers must dedupe on the event id.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -49,7 +50,11 @@ export function parseEvent(rawBody: string): CreemEvent {
 /** Pulls what we need out of a checkout.completed event. License keys live at object.license_keys[]. */
 export function readCheckoutCompleted(ev: CreemEvent): CheckoutCompleted {
   const o = ev.object ?? {};
-  const keys: any[] = Array.isArray(o.license_keys) ? o.license_keys : o.feature?.key ? [o.feature] : [];
+  const keys: any[] = Array.isArray(o.license_keys)
+    ? o.license_keys
+    : o.feature?.key
+      ? [o.feature]
+      : licenseKeysOfCheckout(o as any).map((key) => ({ key })); // same places GET /v1/checkouts may use
   return {
     eventId: ev.id,
     checkoutId: String(o.id ?? ""),

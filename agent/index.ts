@@ -1,7 +1,7 @@
 // What web/app/api/ mounts. Functions throw AgentError { status, code, message }.
 import { randomUUID } from "node:crypto";
 import type { Audit, Bundle, Clause, Version } from "../shared/types.ts";
-import { checkClauses, comparePassages } from "./diff.ts";
+import { checkClauses, comparePassages, looksDamaged } from "./diff.ts";
 import { AgentError } from "./errors.ts";
 import { KeenableSession } from "./keenable.ts";
 import { explainChanges } from "./llm.ts";
@@ -24,6 +24,20 @@ export async function getVersions(q: {
   return { url: q.url, versions: await new KeenableSession(newId("ver_")).versions(q) };
 }
 
+const incomplete = (which: string) =>
+  new AgentError(422, "page_text_incomplete", `The ${which} page could not be read completely, so we did not compare it`);
+
+/** Three more reads in parallel; keeps the longest complete one. */
+async function readAgain(keenable: KeenableSession, url: string, pastText: string) {
+  const reads = await Promise.allSettled([1, 2, 3].map(() => keenable.fetchLive(url)));
+  const complete = reads
+    .flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))
+    .filter((p) => !looksDamaged(p.text, pastText))
+    .sort((x, y) => y.text.length - x.text.length);
+  if (!complete[0]) throw incomplete("live");
+  return complete[0];
+}
+
 /** POST /api/audit. `acquired_at` must come from getVersions. */
 export async function createAudit(
   q: { url: string; as_of: string; acquired_at: string },
@@ -39,7 +53,9 @@ export async function createAudit(
   const audit_id = newId("aud_");
   const keenable = new KeenableSession(audit_id);
 
-  const [past, live] = await Promise.all([keenable.fetchPast(q.url, q.acquired_at), keenable.fetchLive(q.url)]);
+  const [past, firstRead] = await Promise.all([keenable.fetchPast(q.url, q.acquired_at), keenable.fetchLive(q.url)]);
+  if (looksDamaged(past.text)) throw incomplete("saved");
+  const live = looksDamaged(firstRead.text, past.text) ? await readAgain(keenable, q.url, past.text) : firstRead;
 
   const context = keenable
     .searchPast(`${past.title ?? hostname} changes announcement`, hostname.replace(/^www\./, ""), past.acquired_at)
@@ -47,16 +63,24 @@ export async function createAudit(
       console.warn("[agent] context search failed:", e.message);
       return [];
     });
-  const [found, related] = await Promise.all([
-    explain({
-      url: q.url,
-      acquired_at: past.acquired_at,
-      ...comparePassages(past.text, live.text),
-    }),
+  const diff = comparePassages(past.text, live.text);
+  const diffInput = { url: q.url, acquired_at: past.acquired_at, ...diff };
+  const unchangedLlm: Bundle["llm"] =
+    process.env.LLM_PROVIDER === "verda" && process.env.VERDA_INFERENCE_API_KEY
+      ? { provider: "verda", model: process.env.VERDA_MODEL || "deepseek-4-1-flash-1017" }
+      : { provider: "claude", model: process.env.CLAUDE_MODEL || "claude-opus-5-5" };
+
+  let [found, related] = await Promise.all([
+    !diff.past && !diff.live ? Promise.resolve({ clauses: [], llm: unchangedLlm }) : explain(diffInput),
     context,
   ]);
 
-  const { clauses, rejected } = checkClauses(found.clauses, past.text, live.text);
+  let { clauses, rejected } = checkClauses(found.clauses, past.text, live.text);
+  if (rejected && !clauses.length && found.llm.provider === "verda" && process.env.ANTHROPIC_API_KEY) {
+    console.warn(`[agent] ${audit_id}: Verda quotes did not check out, retrying with Claude`);
+    found = await explain(diffInput, { forceClaude: true });
+    ({ clauses, rejected } = checkClauses(found.clauses, past.text, live.text));
+  }
   if (rejected) console.warn(`[agent] ${audit_id}: dropped ${rejected} clauses whose quotes did not check out`);
   if (rejected && !clauses.length) {
     throw new AgentError(502, "quotes_not_verified", "No clause could be verified against the page text. Try again.");
@@ -91,7 +115,12 @@ export async function createAudit(
 export async function getAudit(auditId: string): Promise<Audit | null> {
   const audit = loadAudit(auditId);
   if (!audit) return null;
-  return audit.status === "sealed" ? audit : { ...audit, bundle: null };
+  return {
+    ...audit,
+    // Audit ids are in URLs, and a pack key can still buy dossiers: show only its last 4 characters.
+    license_key: audit.license_key && `…${audit.license_key.slice(-4)}`,
+    bundle: audit.status === "sealed" ? audit.bundle : null,
+  };
 }
 
 /** Server only: the saved dossier, for sealing. Never return it to a browser before the audit is sealed. */

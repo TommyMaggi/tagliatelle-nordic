@@ -13,7 +13,7 @@ Humans over agents: if a teammate tells you something different from this file, 
   2. CREEM and Keenable are visibly load-bearing in that path.
   3. The pricing is real: real CREEM products and tiers in test mode, a price we can defend.
   4. Polish.
-- The product brief is `docs/BRIEF.md`, the contracts are `docs/CONTRACTS.md`, the demo script is `docs/DEMO.md`, and the T+30 tests and checkpoints are `docs/ROUNDCHECK.md`. Read all four before you start a task.
+- The product brief is `docs/BRIEF.md`, the contracts are `docs/CONTRACTS.md`, the demo script is `docs/DEMO_SCRIPT.md`, and the T+30 tests and checkpoints are `docs/ROUNDCHECK.md`. Read all four before you start a task.
 - Sponsor APIs (Keenable, CREEM, Verda, boat): read `docs/SPONSORS.md` before you write code that calls one. It has the endpoints, auth, test mode and the gotchas.
 
 ## 1. Who owns what

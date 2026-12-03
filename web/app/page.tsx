@@ -4,18 +4,19 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Clauses from "./components/Clauses";
-import { api, ApiError, closestVersion, fmtDate, unitEconomics, type Audit, type Clause, type Version } from "./lib/api";
+import SealQr from "./components/SealQr";
+import { api, ApiError, closestVersion, explain, fmtDate, unitEconomics, type Audit, type Clause, type Version } from "./lib/api";
 
 // Pre-tested on Keenable Time Machine (docs/DEMO.md). A judge can type any other public page.
+// Verified demo cases (docs/VERIFIED_DEMO_CASES.md): real saved copies and real changes on Keenable Time Machine.
 const SAMPLES = [
-  { label: "OpenAI terms", url: "https://openai.com/policies/terms-of-use" },
-  { label: "Stripe pricing", url: "https://stripe.com/pricing" },
-  { label: "Dropbox terms", url: "https://www.dropbox.com/terms" },
+  { label: "Notion pricing", url: "https://www.notion.so/pricing" },
+  { label: "OpenAI terms", url: "https://openai.com/policies/terms-of-use/" },
 ];
 
 const STEPS = ["Snapshot on that date", "Page today", "Context before that date", "Clause-by-clause diff"];
 
-type Phase = "idle" | "versions" | "auditing" | "preview" | "paying" | "sealing" | "sealed" | "error";
+type Phase = "idle" | "versions" | "auditing" | "preview" | "paying" | "sealing" | "seal-failed" | "sealed" | "error";
 
 export default function Page() {
   return (
@@ -38,22 +39,47 @@ function AuditFlow() {
   const [preview, setPreview] = useState<Clause[]>([]);
   const [previewMeta, setPreviewMeta] = useState<{ acquired_at?: string; keenable_cost_usd?: string; clauses_total?: number; seconds: number } | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
-  const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key: string } | null>(null);
+  const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key?: string; license_key_hint?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const asOfIso = `${asOf}T00:00:00Z`;
 
-  const fail = (e: unknown) => {
-    setPhase("error");
-    if (e instanceof ApiError) {
-      const msg: Record<string, string> = {
-        url_not_public: "That URL is not a public web page.",
-        versions_failed: "Keenable Time Machine did not answer. Try again in a moment.",
-        audit_failed: "The audit failed upstream. Try another snapshot or page.",
-      };
-      setError(msg[e.code] ?? `${e.code} (${e.status})`);
-    } else setError(String(e));
+  const [versionsUrl, setVersionsUrl] = useState<string | null>(null);
+  const [plan, setPlan] = useState<"single" | "pack5">("single");
+
+  const fail = (e: unknown, back: Phase = "error") => {
+    setPhase(back);
+    setError(explain(e));
   };
+
+  // A new page or date invalidates what is on screen, so the audit never mixes two pages.
+  function changeUrl(next: string) {
+    setUrl(next);
+    if (next !== versionsUrl) {
+      setVersions(null);
+      setPicked(null);
+      setPreview([]);
+      setPreviewMeta(null);
+      if (phase !== "versions") setPhase("idle");
+    }
+  }
+  function changeDate(next: string) {
+    setAsOf(next);
+    if (versions && next) setPicked(closestVersion(versions, `${next}T00:00:00Z`));
+  }
+  function reset() {
+    window.history.replaceState(null, "", "/");
+    setVersions(null);
+    setVersionsUrl(null);
+    setPicked(null);
+    setPreview([]);
+    setPreviewMeta(null);
+    setAudit(null);
+    setSeal(null);
+    setAuditId(null);
+    setError(null);
+    setPhase("idle");
+  }
 
   async function loadVersions() {
     setError(null);
@@ -66,6 +92,7 @@ function AuditFlow() {
     try {
       const r = await api.versions(url, "2019-01-01T00:00:00Z");
       setVersions(r.versions);
+      setVersionsUrl(url);
       setPicked(closestVersion(r.versions, asOfIso));
       setPhase("idle");
     } catch (e) {
@@ -74,7 +101,7 @@ function AuditFlow() {
   }
 
   async function runAudit() {
-    if (!picked) return;
+    if (!picked || !versionsUrl) return;
     setError(null);
     setPhase("auditing");
     setStep(0);
@@ -85,44 +112,50 @@ function AuditFlow() {
       setStep(Math.min(STEPS.length - 1, Math.floor(s / 3.5)));
     }, 200);
     try {
-      const r = await api.audit(url, asOfIso, picked.acquired_at);
+      const r = await api.audit(versionsUrl, asOfIso, picked.acquired_at);
       setAuditId(r.audit_id);
       setPreview(r.preview);
       setPreviewMeta({ acquired_at: r.acquired_at, keenable_cost_usd: r.keenable_cost_usd, clauses_total: r.clauses_total, seconds: (Date.now() - t0) / 1000 });
       setPhase("preview");
     } catch (e) {
-      fail(e);
+      fail(e, "idle");
     } finally {
       clearInterval(tick);
     }
   }
 
   async function pay(plan: "single" | "pack5") {
-    if (!auditId) return;
+    if (!auditId || !versionsUrl) return;
+    setError(null);
+    setPlan(plan);
     setPhase("paying");
     try {
-      sessionStorage.setItem(`asof:${auditId}`, JSON.stringify({ url, asOf }));
-      const r = await api.checkout(auditId, url, asOfIso, plan);
+      const r = await api.checkout(auditId, versionsUrl, asOfIso, plan);
       window.location.href = r.checkout_url;
     } catch (e) {
-      fail(e);
+      fail(e, "preview");
     }
   }
 
   // Back from the CREEM checkout: wait for the signed webhook, seal, then load the full dossier.
   const finish = useCallback(async (id: string) => {
     setAuditId(id);
+    setError(null);
     setPhase("sealing");
     try {
       for (let i = 0; i < 40; i++) {
         const s = await api.paymentStatus(id);
-        if (s.paid) break;
+        if (s.paid) {
+          if (s.plan === "pack5") setPlan("pack5");
+          break;
+        }
         await new Promise((r) => setTimeout(r, 1500));
-        if (i === 39) throw new Error("Payment not confirmed by CREEM yet. Refresh in a minute.");
+        if (i === 39) throw new Error("CREEM has not confirmed the payment yet. Try again in a minute.");
       }
       const sealed = await api.seal(id);
       setSeal(sealed);
       const { audit } = await api.getAudit(id);
+      if (!audit.bundle) throw new Error("The dossier was sealed but could not be loaded. Try again in a moment.");
       setAudit(audit);
       if (audit.bundle) {
         setUrl(audit.bundle.url);
@@ -130,7 +163,8 @@ function AuditFlow() {
       }
       setPhase("sealed");
     } catch (e) {
-      fail(e);
+      setError(explain(e));
+      setPhase("seal-failed");
     }
   }, []);
 
@@ -149,47 +183,56 @@ function AuditFlow() {
   }, [versions]);
 
   const bundle = audit?.bundle ?? null;
-  const econ = bundle ? unitEconomics(Number(bundle.keenable_cost_usd) || 0, 0) : null;
+  const price = plan === "pack5" ? 99 / 5 : 29;
+  const econ = bundle ? unitEconomics(Number(bundle.keenable_cost_usd) || 0, 0, price) : null;
   const verifyHref =
-    seal && `/verify?license_key=${encodeURIComponent(seal.license_key)}&instance_id=${encodeURIComponent(seal.instance_id)}&audit_id=${encodeURIComponent(auditId ?? "")}`;
+    // The link carries only the seal id: a license key in a URL would let anyone spend a pack's remaining seals.
+    seal && `/verify?instance_id=${encodeURIComponent(seal.instance_id)}&audit_id=${encodeURIComponent(auditId ?? "")}`;
 
   return (
     <div className="page">
       <section className="hero">
-        <h1>What did this page say on that day?</h1>
+        <h1>
+          What did this page say <em>on that day?</em>
+        </h1>
         <p className="lede">
-          Pick a public page and a past date. We rebuild the page as it was, compare it clause by clause with today, and
-          seal the result in a certificate anyone can verify.
+          Pick a public page and a past date. We retrieve the page as it was saved on that date, compare it clause by
+          clause with today, and seal the result so anyone can check later that it was not changed.
         </p>
       </section>
 
       <section className="card form">
         <label>
           Page URL
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" spellCheck={false} />
+          <input value={url} onChange={(e) => changeUrl(e.target.value)} placeholder="https://…" spellCheck={false} />
         </label>
         <label className="date">
           As of
-          <input type="date" value={asOf} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setAsOf(e.target.value)} />
+          <input type="date" value={asOf} max={new Date().toISOString().slice(0, 10)} onChange={(e) => changeDate(e.target.value)} />
         </label>
         <button className="primary" onClick={loadVersions} disabled={phase === "versions" || !url}>
-          {phase === "versions" ? "Finding snapshots…" : "Find snapshots"}
+          {phase === "versions" ? "Finding saved copies…" : "Find saved copies"}
         </button>
         <div className="samples">
           {SAMPLES.map((s) => (
-            <button key={s.url} className="chip" onClick={() => setUrl(s.url)}>
+            <button key={s.url} className="chip" onClick={() => changeUrl(s.url)}>
               {s.label}
             </button>
           ))}
         </div>
       </section>
 
-      {error && <p className="error card">{error}</p>}
+      {error && (
+        <p className="error card" role="alert">
+          {error}
+        </p>
+      )}
 
       {versions && (
         <section className="card">
           <h2>
-            {versions.length} snapshots captured by Keenable Time Machine
+            {versions.length} saved {versions.length === 1 ? "copy" : "copies"} of this page
+            <span className="muted"> · Keenable Time Machine</span>
           </h2>
           {versions.length === 0 ? (
             <p className="muted">Keenable has no capture of this page. Try another page.</p>
@@ -204,6 +247,8 @@ function AuditFlow() {
                         <button
                           key={v.acquired_at}
                           title={fmtDate(v.acquired_at)}
+                          aria-label={`Saved copy of ${fmtDate(v.acquired_at)}`}
+                          aria-pressed={picked?.acquired_at === v.acquired_at}
                           className={`tick ${picked?.acquired_at === v.acquired_at ? "on" : ""}`}
                           onClick={() => setPicked(v)}
                         />
@@ -214,11 +259,11 @@ function AuditFlow() {
               </div>
               <div className="row">
                 <p>
-                  Snapshot: <strong>{picked ? fmtDate(picked.acquired_at) : "none"}</strong>
-                  <span className="muted"> (closest capture to {fmtDate(asOfIso)})</span>
+                  Saved copy: <strong>{picked ? fmtDate(picked.acquired_at) : "none"}</strong>
+                  <span className="muted"> (closest to {fmtDate(asOfIso)}; click another mark to change)</span>
                 </p>
                 <button className="primary" onClick={runAudit} disabled={!picked || phase === "auditing"}>
-                  Audit this snapshot against today
+                  Compare with today
                 </button>
               </div>
             </>
@@ -227,7 +272,7 @@ function AuditFlow() {
       )}
 
       {phase === "auditing" && (
-        <section className="card">
+        <section className="card" aria-live="polite">
           <ol className="steps">
             {STEPS.map((s, i) => (
               <li key={s} className={i < step ? "done" : i === step ? "now" : ""}>
@@ -242,8 +287,9 @@ function AuditFlow() {
       {(phase === "preview" || phase === "paying") && (
         <section className="card">
           <h2>
-            Free preview: {preview.length}
-            {previewMeta?.clauses_total ? ` of ${previewMeta.clauses_total}` : ""} changes
+            {previewMeta?.clauses_total === 0
+              ? "No differences found"
+              : `Free preview: ${preview.length}${previewMeta?.clauses_total != null ? ` of ${previewMeta.clauses_total}` : ""} changes`}
           </h2>
           {previewMeta?.keenable_cost_usd !== undefined && (() => {
             const e = unitEconomics(Number(previewMeta.keenable_cost_usd) || 0, 0);
@@ -254,17 +300,26 @@ function AuditFlow() {
                 <span>CREEM fee ${e.creem.toFixed(2)}</span>
                 <span>Price ${e.price.toFixed(2)}</span>
                 <strong>Gross margin {(e.margin * 100).toFixed(1)}%</strong>
-                <span className="muted">LLM cost not included</span>
+                <span className="muted">Demo economics · price before VAT · AI cost not included</span>
               </div>
             );
           })()}
-          <Clauses clauses={preview} beforeLabel={fmtDate(previewMeta?.acquired_at ?? picked?.acquired_at ?? asOfIso)} afterLabel="Today" />
+          {previewMeta?.clauses_total === 0 && (
+            <p className="muted">
+              The page says the same today as on {fmtDate(previewMeta.acquired_at ?? asOfIso)} on every point we checked.
+            </p>
+          )}
+          {preview.length > 0 && <Clauses clauses={preview} beforeLabel={fmtDate(previewMeta?.acquired_at ?? picked?.acquired_at ?? asOfIso)} afterLabel="Today" />}
+          {previewMeta?.clauses_total !== 0 && (
           <div className="paywall">
             <div>
-              <strong>Certified dossier</strong>
+              <strong>Sealed dossier</strong>
               <p className="muted">
-                Every clause with exact quotes, the context published before that date, and a CREEM license key that seals
-                the dossier's SHA-256.
+                Every change with exact quotes from both versions, what was published before that date, and a license key
+                that seals the dossier's fingerprint so anyone can check it later.
+              </p>
+              <p className="testmode">
+                Test mode: no real charge. Pay with card 4111 1111 1111 1111, any future date, any CVC.
               </p>
             </div>
             <div className="buy">
@@ -276,54 +331,94 @@ function AuditFlow() {
               </button>
             </div>
           </div>
+          )}
+          <button className="link" onClick={reset}>
+            Start over with another page
+          </button>
         </section>
       )}
 
       {phase === "sealing" && (
+        <section className="card" aria-live="polite">
+          <p>Payment received. Confirming it with CREEM, then sealing the dossier…</p>
+        </section>
+      )}
+
+      {phase === "seal-failed" && auditId && (
         <section className="card">
-          <p>Payment received. Waiting for CREEM's signed webhook, then sealing the dossier…</p>
+          <p>Your payment is safe: the dossier is kept on our side and can be sealed again.</p>
+          <div className="buy">
+            <button className="primary" onClick={() => finish(auditId)}>
+              Try sealing again
+            </button>
+            <button className="ghost" onClick={reset}>
+              Start over
+            </button>
+          </div>
         </section>
       )}
 
       {phase === "sealed" && audit && bundle && seal && (
         <section className="card">
           <div className="sealed-head">
-            <h2>Certified dossier</h2>
-            <Link className="primary" href={verifyHref!}>
-              Verify this certificate
-            </Link>
+            <h2>Sealed dossier</h2>
+            <div className="buy">
+              <Link className="primary" href={verifyHref!}>
+                Check this seal
+              </Link>
+              <button className="ghost" onClick={reset}>
+                Audit another page
+              </button>
+            </div>
           </div>
-          <dl className="receipt">
-            <dt>Page</dt>
-            <dd>{bundle.url}</dd>
-            <dt>Asked about</dt>
-            <dd>{fmtDate(bundle.as_of)}</dd>
-            <dt>Snapshot used</dt>
-            <dd>
-              {fmtDate(bundle.acquired_at)} <span className="muted">({bundle.past_source === "internet_archive" ? "Internet Archive via Keenable" : "Keenable Time Machine"})</span>
-            </dd>
-            <dt>SHA-256</dt>
-            <dd>
-              <code>{seal.hash}</code>
-            </dd>
-            <dt>License key</dt>
-            <dd>
-              <code>{seal.license_key}</code>
-            </dd>
-            <dt>Keenable session</dt>
-            <dd>
-              <code>{bundle.keenable_session_id}</code>
-            </dd>
-          </dl>
+          <div className="sealed-body">
+            <dl className="receipt">
+              <dt>Page</dt>
+              <dd>{bundle.url}</dd>
+              <dt>Asked about</dt>
+              <dd>{fmtDate(bundle.as_of)}</dd>
+              <dt>Saved copy used</dt>
+              <dd>
+                {fmtDate(bundle.acquired_at)} <span className="muted">({bundle.past_source === "internet_archive" ? "Internet Archive via Keenable" : "Keenable Time Machine"})</span>
+              </dd>
+              <dt>Fingerprint (SHA-256)</dt>
+              <dd>
+                <code>{seal.hash}</code>
+              </dd>
+              <dt>Seal id</dt>
+              <dd>
+                <code>{seal.instance_id}</code>
+              </dd>
+              <dt>License key</dt>
+              <dd>
+                {/* After a reload the server may return only the last 4 characters (license_key_hint). */}
+                <code>••••{(seal.license_key ?? seal.license_key_hint ?? "").slice(-4)}</code>{" "}
+                {seal.license_key && seal.license_key.length > 8 ? (
+                  <button className="link" onClick={() => navigator.clipboard.writeText(seal.license_key!)}>
+                    Copy key
+                  </button>
+                ) : (
+                  <span className="muted">Your full license key is on the CREEM receipt and in your purchase email.</span>
+                )}
+                <span className="muted"> Keep it private: with a pack, it buys the remaining seals.</span>
+              </dd>
+              <dt>Archive session</dt>
+              <dd>
+                <code>{bundle.keenable_session_id}</code>
+              </dd>
+            </dl>
+            <SealQr path={verifyHref!} />
+          </div>
           {econ && (
             <div className="ticker">
               <span>Keenable ${econ.keenable.toFixed(3)}</span>
               <span>CREEM fee ${econ.creem.toFixed(2)}</span>
-              <span>Price ${econ.price.toFixed(2)}</span>
+              <span>Price ${econ.price.toFixed(2)}{plan === "pack5" ? " (pack of 5)" : ""}</span>
               <strong>Gross margin {(econ.margin * 100).toFixed(1)}%</strong>
-              <span className="muted">LLM cost not included</span>
+              <span className="muted">Demo economics · price before VAT · AI cost not included</span>
             </div>
           )}
+          <p className="muted">A record of what the page said and when. It is not legal advice.</p>
           <Clauses clauses={bundle.clauses} beforeLabel={fmtDate(bundle.acquired_at)} afterLabel="Today" />
           {bundle.context.length > 0 && (
             <>

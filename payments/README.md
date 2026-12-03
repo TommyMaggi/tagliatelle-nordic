@@ -50,6 +50,12 @@ creem listen --forward-to http://localhost:4242/api/webhooks/creem   # test webh
 
 Test card: `4111 1111 1111 1111`, any future date, any CVC.
 
+**No webhook? The demo still works.** `POST /api/checkout` remembers the checkout it opened, and
+`GET /api/payments/status` asks CREEM for it (`GET /v1/checkouts`) when no signed webhook has arrived yet. When the
+checkout is completed it records the same paid audit and License Key the webhook would, and answers
+`via: "checkout_poll"`. The webhook stays the primary path; the poll is throttled to once a second per audit.
+`payments/smoke-flow.ts` runs that exact demo path (checkout, pay, status, seal, verify) through the route handlers.
+
 One-shot end-to-end check (no webhook tunnel): `payments/smoke-creem.ts` creates the products, opens a $29
 checkout, waits for you to pay, then seals and verifies a sample bundle on CREEM. Run it with the same
 `--env-file-if-exists` flag as above; the exact command is at the top of the file.
@@ -59,3 +65,21 @@ checkout, waits for you to pay, then seals and verifies a sample bundle on CREEM
 - Are License Keys issued for Test Mode checkouts, and do they arrive in `checkout.completed`?
 - Max length of `instance_name` (we send 71 characters).
 - Can CREEM sell evidence reports for legal use under its acceptable use policy?
+
+## Unit economics (for the pitch and the Q&A)
+
+CREEM is the Merchant of Record: the $29 / $99 price the buyer sees **includes VAT** for EU consumers, and CREEM
+pays that VAT. So the margin must be computed on the price net of VAT, not on $29. Assumptions: CREEM fee
+3.9% + $0.40 on the amount charged; Keenable $0.012 per audit (measured on the demo pages, `keenable_cost_usd`);
+LLM about $0.20 per audit (estimate: replace it with the `usage` that `agent/` logs).
+
+| Plan | Buyer | Net of VAT | CREEM fee | Keenable + LLM | Margin |
+|---|---|---|---|---|---|
+| Single $29 | US (no VAT) | $29.00 | $1.53 | $0.21 | $27.26 (94.0%) |
+| Single $29 | Finland (VAT 25.5%) | $23.11 | $1.53 | $0.21 | $21.36 (92.5%) |
+| Single $29 | Italy (VAT 22%) | $23.77 | $1.53 | $0.21 | $22.03 (92.7%) |
+| Pack of 5 $99 | US (no VAT) | $99.00 | $4.26 | $1.06 | $93.68 (94.6%) |
+| Pack of 5 $99 | Finland (VAT 25.5%) | $78.88 | $4.26 | $1.06 | $73.56 (93.3%) |
+
+One line for the pitch: "about 92 to 95% gross margin per dossier after CREEM's fee and VAT; the variable cost of
+an audit is about 20 cents, almost all of it the LLM".

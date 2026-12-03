@@ -14,6 +14,7 @@ const SECRET = "whsec_test_only";
 function fakeCreem() {
   const licenses = new Map<string, { limit: number; instances: { id: string; name: string; status: string; created_at: string }[] }>();
   const calls: string[] = [];
+  const checkouts = new Map<string, Record<string, unknown>>(); // checkout id -> what GET /v1/checkouts returns
   let n = 0;
   const lic = (key: string): LicenseEntity => {
     const l = licenses.get(key)!;
@@ -25,7 +26,19 @@ function fakeCreem() {
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
     const err = (s: number) => new Response(JSON.stringify({ error: s }), { status: s });
-    if (path === "/v1/checkouts") return ok({ id: "ch_1", checkout_url: "https://checkout.test/ch_1", status: "pending", request_id: body.request_id });
+    if (path === "/v1/checkouts" && init?.method === "GET") {
+      const co = checkouts.get(new URL(String(url)).searchParams.get("checkout_id") ?? "");
+      return co ? ok(co) : err(404);
+    }
+    if (path === "/v1/checkouts" && /127\.0\.0\.1/.test(String(body.success_url ?? ""))) {
+      return new Response(JSON.stringify({ status: 400, message: ["URL must be valid, e.g., http://localhost or http://example.com"] }), { status: 400 });
+    }
+    if (path === "/v1/checkouts") {
+      const id = "ch_" + ++n;
+      const co = { id, checkout_url: "https://checkout.test/" + id, status: "pending", request_id: body.request_id };
+      checkouts.set(id, co);
+      return ok(co);
+    }
     if (path === "/v1/products") return ok({ id: "prod_" + body.external_id, name: body.name, price: body.price, write_result: { result: "created" } });
     if (path === "/v1/licenses/activate") {
       const l = licenses.get(body.key);
@@ -42,7 +55,7 @@ function fakeCreem() {
     }
     return err(404);
   }) as typeof fetch;
-  return { creem: createCreemClient({ apiKey: "test", fetchImpl }), licenses, calls };
+  return { creem: createCreemClient({ apiKey: "test", fetchImpl }), licenses, calls, checkouts };
 }
 
 function setup() {
@@ -83,6 +96,11 @@ test("webhook signature: valid, wrong secret, altered body, garbage", () => {
   assert.equal(verifySignature(raw, null, SECRET), false);
 });
 
+test("products: a local APP_URL is never sent as default_success_url (CREEM refuses it)", () => {
+  assert.equal(productInputs("http://localhost:3000").single.default_success_url, undefined);
+  assert.equal(productInputs("https://asof.example.com").single.default_success_url, "https://asof.example.com");
+});
+
 test("products: single = 1 seal at $29, pack5 = 5 seals at $99, one-time, license key feature", () => {
   const p = productInputs("http://localhost:3000");
   assert.equal(p.single.price, 2900);
@@ -97,7 +115,7 @@ test("checkout passes audit id as request_id and metadata", async () => {
   const { h } = setup();
   const r = await h.checkout(post("/api/checkout", { audit_id: "aud_1", url: "https://example.com", as_of: "2025-03-01T00:00:00Z", plan: "single" }));
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).checkout_url, "https://checkout.test/ch_1");
+  assert.match((await r.json()).checkout_url, /^https:\/\/checkout\.test\/ch_\d+$/);
   assert.equal((await h.checkout(post("/api/checkout", { audit_id: "bad id!" }))).status, 400);
   assert.equal((await h.checkout(post("/api/checkout", { audit_id: "a", plan: "gold" }))).status, 400);
 });
@@ -201,4 +219,91 @@ test("AuditFileStore mirrors paid/sealed into the shared audit file and keeps ag
   writeFileSync(join(dir, "audits", "aud_2.json"), JSON.stringify({ audit_id: "aud_2", bundle: { url: "u" } }));
   assert.deepEqual(await s.getBundle("aud_2"), { url: "u" });
   assert.equal(await s.getBundle("../x"), undefined);
+});
+
+test("no webhook: status asks CREEM for the checkout, then seal works (demo without a public URL)", async () => {
+  const { h, licenses, store, checkouts } = setup();
+  store.bundles.set("aud_nw", BUNDLE);
+  const co = await (await h.checkout(post("/api/checkout", { audit_id: "aud_nw", plan: "single" }))).json();
+  const get = () => new Request("http://x/api/payments/status?audit_id=aud_nw");
+  assert.equal((await (await h.status(get())).json()).paid, false); // still pending at CREEM
+
+  licenses.set("KEY-NW", { limit: 1, instances: [] });
+  Object.assign(checkouts.get(co.checkout_id)!, { status: "completed", order: { id: "ord_9", license_keys: [{ key: "KEY-NW" }] } });
+  await new Promise((r) => setTimeout(r, 1050)); // status throttles CREEM polls to one a second per audit
+  const st = await (await h.status(get())).json();
+  assert.deepEqual([st.paid, st.license_key, st.license_key_hint, st.via], [true, undefined, "…Y-NW", "checkout_poll"]);
+
+  const sealed = await (await h.seal(post("/api/seal", { audit_id: "aud_nw" }))).json();
+  assert.equal(sealed.hash, bundleHash(BUNDLE));
+  // a checkout completed for another audit id is never accepted
+  const co2 = await (await h.checkout(post("/api/checkout", { audit_id: "aud_other2", plan: "single" }))).json();
+  Object.assign(checkouts.get(co2.checkout_id)!, { status: "completed", request_id: "someone_else", license_keys: [{ key: "KEY-NW" }] });
+  assert.equal((await (await h.status(new Request("http://x/api/payments/status?audit_id=aud_other2"))).json()).paid, false);
+});
+
+test("checkout still opens when CREEM refuses a local success_url", async () => {
+  const f = fakeCreem();
+  const logs: string[] = [];
+  const h = createPaymentsHandlers({ creem: f.creem, store: new MemoryStore(), webhookSecret: SECRET, productIds: { single: "prod_s", pack5: "prod_p" }, appUrl: "http://127.0.0.1:3000", log: (m) => logs.push(m) });
+  const r = await h.checkout(post("/api/checkout", { audit_id: "aud_loc", plan: "single" }));
+  assert.equal(r.status, 200);
+  assert.ok(logs.some((l) => l.includes("without it")));
+});
+
+test("verify works from the seal id alone: public links and QR codes never carry the license key", async () => {
+  const { h, licenses, store } = setup();
+  licenses.set("PACK-SECRET", { limit: 5, instances: [] });
+  store.bundles.set("aud_q", BUNDLE);
+  const sealed = await (await h.seal(post("/api/seal", { audit_id: "aud_q", license_key: "PACK-SECRET" }))).json();
+  const v = await (await h.verify(post("/api/verify", { instance_id: sealed.instance_id, bundle: BUNDLE }))).json();
+  assert.equal(v.status, "valid");
+  const t = await (await h.verify(post("/api/verify", { instance_id: sealed.instance_id, bundle: { ...BUNDLE, url: "x" } }))).json();
+  assert.equal(t.status, "tampered");
+  const u = await (await h.verify(post("/api/verify", { instance_id: "ins_nope" }))).json();
+  assert.equal(u.status, "unknown_key");
+  assert.equal((await h.verify(post("/api/verify", {}))).status, 400);
+  const st = await (await h.status(new Request("http://x/api/payments/status?audit_id=aud_q"))).json();
+  assert.equal(JSON.stringify(st).includes("PACK-SECRET"), false);
+});
+
+test("seal never returns the full key to a caller who only knows the audit id", async () => {
+  const { h, licenses, store } = setup();
+  licenses.set("KEY-LEAK", { limit: 1, instances: [] });
+  store.bundles.set("aud_l", BUNDLE);
+  const raw = completedEvent("evt_l", "aud_l", "KEY-LEAK");
+  await h.webhook(post("/api/webhooks/creem", raw, { "creem-signature": signBody(raw, SECRET) }));
+  const first = await (await h.seal(post("/api/seal", { audit_id: "aud_l" }))).json();
+  const again = await (await h.seal(post("/api/seal", { audit_id: "aud_l" }))).json();
+  for (const r of [first, again]) {
+    assert.equal(JSON.stringify(r).includes("KEY-LEAK"), false);
+    assert.deepEqual([r.license_key, r.license_key_hint], [undefined, "…LEAK"]);
+  }
+  const owner = await (await h.seal(post("/api/seal", { audit_id: "aud_l", license_key: "KEY-LEAK" }))).json();
+  assert.equal(owner.license_key, "KEY-LEAK");
+  // the UI builds its verify link from what seal returned: the hint must still verify
+  const v = await (await h.verify(post("/api/verify", { license_key: first.license_key_hint, instance_id: first.instance_id, bundle: BUNDLE }))).json();
+  assert.equal(v.status, "valid");
+});
+
+test("review fixes: late webhook keeps the seal, double click seals once, wrong instance is not valid", async () => {
+  const { h, licenses, store, checkouts } = setup();
+  licenses.set("PK", { limit: 5, instances: [] });
+  store.bundles.set("aud_r", BUNDLE);
+  const co = await (await h.checkout(post("/api/checkout", { audit_id: "aud_r", plan: "pack5" }))).json();
+  Object.assign(checkouts.get(co.checkout_id)!, { status: "completed", license_keys: [{ key: "PK" }] });
+  // two seals at once (double click): only one CREEM activation
+  const [s1, s2] = await Promise.all([h.seal(post("/api/seal", { audit_id: "aud_r" })), h.seal(post("/api/seal", { audit_id: "aud_r" }))]);
+  const [j1, j2] = [await s1.json(), await s2.json()];
+  assert.equal(licenses.get("PK")!.instances.length, 1);
+  assert.equal(j1.instance_id, j2.instance_id);
+  // the signed webhook arrives late: the seal must survive
+  const raw = completedEvent("evt_late", "aud_r", "PK", "pack5");
+  await h.webhook(post("/api/webhooks/creem", raw, { "creem-signature": signBody(raw, SECRET) }));
+  assert.equal((await store.getPaidAudit("aud_r"))?.sealed?.instanceId, j1.instance_id);
+  // a second activation of the same key must not make a random instance id look valid
+  store.bundles.set("aud_r2", BUNDLE);
+  await h.seal(post("/api/seal", { audit_id: "aud_r2", license_key: "PK" }));
+  const v = await (await h.verify(post("/api/verify", { license_key: "PK", instance_id: "ins_does_not_exist", bundle: BUNDLE }))).json();
+  assert.equal(v.valid, false);
 });

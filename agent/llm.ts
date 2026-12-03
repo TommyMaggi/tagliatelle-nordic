@@ -1,5 +1,5 @@
 // Model half of the diff: groups the changed passages into clauses and explains their impact.
-// LLM_PROVIDER=verda tries Verda Inference first and falls back to Claude; LLM_PROVIDER=claude skips Verda.
+// Claude is the default. LLM_PROVIDER=verda tries Verda Inference first and falls back to Claude.
 import Anthropic from "@anthropic-ai/sdk";
 import type { Bundle } from "../shared/types.ts";
 import type { RawClause } from "./diff.ts";
@@ -81,6 +81,8 @@ async function viaVerda(i: DiffInput): Promise<DiffOutput> {
     headers: { Authorization: `Bearer ${process.env.VERDA_INFERENCE_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
+      temperature: 0,
+      response_format: { type: "json_object" },
       max_tokens: 8000,
       messages: [
         { role: "system", content: SYSTEM },
@@ -112,14 +114,15 @@ async function viaClaude(i: DiffInput): Promise<DiffOutput> {
   return { clauses: parseClauses(text), llm: { provider: "claude", model: res.model } };
 }
 
-export async function explainChanges(input: DiffInput): Promise<DiffOutput> {
-  if (process.env.LLM_PROVIDER !== "claude" && process.env.VERDA_INFERENCE_API_KEY) {
+export async function explainChanges(input: DiffInput, opts?: { forceClaude?: boolean }): Promise<DiffOutput> {
+  if (!opts?.forceClaude && process.env.LLM_PROVIDER === "verda" && process.env.VERDA_INFERENCE_API_KEY) {
     try {
       return await viaVerda(input);
     } catch (e) {
       console.warn("[agent] Verda failed, using Claude:", (e as Error).message);
     }
   }
+  if (!process.env.ANTHROPIC_API_KEY) throw new AgentError(503, "missing_llm_key", "ANTHROPIC_API_KEY is not set");
   try {
     return await viaClaude(input);
   } catch (e) {

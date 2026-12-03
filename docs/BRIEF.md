@@ -1,4 +1,4 @@
-# Product brief: AsOfAudit (lead owns this file)
+# Product brief: AsItWas, formerly AsOfAudit (lead owns this file)
 
 Full idea with reasoning: `docs/IDEA.md`. API facts: `docs/SPONSORS.md`. Contracts: `docs/CONTRACTS.md`.
 

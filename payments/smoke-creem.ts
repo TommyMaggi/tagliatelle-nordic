@@ -6,7 +6,7 @@
 // Run from the worktree root:
 //   node --env-file-if-exists=../tagliatelle-nordic/.env.local payments/smoke-creem.ts
 // Already have a test License Key? Skip the checkout: ... payments/smoke-creem.ts <license_key>
-import { createCreemClient, CREEM_TEST_BASE, type CheckoutEntity } from "./creem.ts";
+import { createCreemClient, CREEM_TEST_BASE, licenseKeysOfCheckout } from "./creem.ts";
 import { setupProducts } from "./index.ts";
 import { sealDossier, verifyDossier } from "./seal.ts";
 
@@ -14,13 +14,6 @@ const base = process.env.CREEM_API_BASE || CREEM_TEST_BASE;
 if (!/test-api\.creem\.io/.test(base)) throw new Error("Test Mode only: CREEM_API_BASE must be test-api.creem.io");
 const creem = createCreemClient({ apiKey: process.env.CREEM_API_KEY ?? "", baseUrl: base });
 const mask = (k: string) => `…${k.slice(-4)}`;
-
-function licenseKeyOf(co: CheckoutEntity): string | undefined {
-  const anyCo = co as any;
-  const lists = [anyCo.license_keys, anyCo.order?.license_keys, anyCo.feature?.license_keys, anyCo.license_key && [anyCo.license_key]];
-  for (const l of lists) if (Array.isArray(l) && l[0]) return typeof l[0] === "string" ? l[0] : l[0].key;
-  return undefined;
-}
 
 let key = process.argv[2];
 if (!key) {
@@ -33,7 +26,7 @@ if (!key) {
     await new Promise((r) => setTimeout(r, 3000));
     const now = await creem.getCheckout(co.id);
     if (now.status === "completed") {
-      key = licenseKeyOf(now);
+      key = licenseKeysOfCheckout(now)[0];
       if (!key) {
         console.log("Checkout completed but no license key found in it. Fields:", Object.keys(now).join(", "));
         console.log("Copy the key from the CREEM receipt or dashboard and rerun with it as argument.");
