@@ -1,0 +1,16 @@
+{
+  "name": "asofaudit-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/agent.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
