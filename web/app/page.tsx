@@ -209,7 +209,7 @@ function AuditFlow() {
           <input type="date" value={asOf} max={new Date().toISOString().slice(0, 10)} onChange={(e) => changeDate(e.target.value)} />
         </label>
         <button className="primary" onClick={loadVersions} disabled={phase === "versions" || !url}>
-          {phase === "versions" ? "Finding snapshots…" : "Find saved copies"}
+          {phase === "versions" ? "Finding saved copies…" : "Find saved copies"}
         </button>
         <div className="samples">
           {SAMPLES.map((s) => (
