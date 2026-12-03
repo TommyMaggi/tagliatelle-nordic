@@ -15,6 +15,6 @@ if (!pick) throw new Error("Keenable has no snapshot of this page");
 const start = Date.now();
 const { audit_id, preview } = await createAudit({ url, as_of, acquired_at: pick.acquired_at });
 const bundle = loadAudit(audit_id)!.bundle!;
-console.log(`${audit_id}: snapshot ${bundle.acquired_at}, ${((Date.now() - start) / 1000).toFixed(1)} s`);
+console.log(`${audit_id}: snapshot ${bundle.acquired_at} from ${bundle.past_source}, ${((Date.now() - start) / 1000).toFixed(1)} s`);
 console.log(`${bundle.clauses.length} clauses, ${bundle.context.length} context pages, Keenable $${bundle.keenable_cost_usd}`);
 console.log(JSON.stringify({ llm: bundle.llm, preview }, null, 2));

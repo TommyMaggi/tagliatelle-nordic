@@ -1,7 +1,7 @@
 // What web/app/api/ mounts. Functions throw AgentError { status, code, message }.
 import { randomUUID } from "node:crypto";
 import type { Audit, Bundle, Clause, Version } from "../shared/types.ts";
-import { changedPassages, checkClauses } from "./diff.ts";
+import { checkClauses, comparePassages } from "./diff.ts";
 import { AgentError } from "./errors.ts";
 import { KeenableSession } from "./keenable.ts";
 import { explainChanges } from "./llm.ts";
@@ -51,8 +51,7 @@ export async function createAudit(
     explain({
       url: q.url,
       acquired_at: past.acquired_at,
-      past: changedPassages(past.text, live.text),
-      live: changedPassages(live.text, past.text),
+      ...comparePassages(past.text, live.text),
     }),
     context,
   ]);
@@ -67,6 +66,7 @@ export async function createAudit(
     url: q.url,
     as_of: q.as_of,
     acquired_at: past.acquired_at,
+    past_source: keenable.pastSource,
     keenable_session_id: keenable.id,
     keenable_request_ids: keenable.requestIds,
     past_text: past.text,

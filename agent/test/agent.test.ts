@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { changedPassages, checkClauses } from "../diff.ts";
+import { checkClauses, comparePassages } from "../diff.ts";
 import { createAudit, getAudit, getVersions } from "../index.ts";
 
 const PAST = "# Refunds\nYou can ask for a refund within 30 days. Support is free.\nFee: 2.9% per sale.";
@@ -28,7 +28,8 @@ function fakeKeenable(overrides: Record<string, unknown> = {}) {
   globalThis.fetch = (async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname;
     calls.push({ path, body: JSON.parse(String(init.body)) });
-    return Response.json(answers[path], { headers: { "x-request-id": `req-${calls.length}` } });
+    const answer = answers[path] as any;
+    return Response.json(answer, { status: answer?.code ? 403 : 200, headers: { "x-request-id": `req-${calls.length}` } });
   }) as typeof fetch;
   return calls;
 }
@@ -43,14 +44,21 @@ const REFUND = {
 const explain = async () => ({ clauses: [REFUND], llm: { provider: "claude" as const, model: "fake" } });
 const input = { url: "https://www.example.com/terms", as_of: "2024-06-01T00:00:00Z", acquired_at: "2024-05-01T00:00:00Z" };
 
-test("changedPassages ignores markdown and keeps real changes, prices included", () => {
+test("comparePassages ignores formatting and keeps real changes, prices included", () => {
   const starred = (s: string) => s.split("\n").filter((l) => l.startsWith("* "));
-  assert.deepEqual(starred(changedPassages(PAST, LIVE)), [
-    "* You can ask for a refund within 30 days.",
-    "* Fee: 2.9% per sale.",
-  ]);
-  assert.equal(starred(changedPassages(LIVE, PAST)).length, 3);
-  assert.equal(changedPassages(PAST, PAST), "");
+  const { past, live } = comparePassages(PAST, LIVE);
+  assert.deepEqual(starred(past), ["* You can ask for a refund within 30 days.", "* Fee: 2.9% per sale."]);
+  assert.equal(starred(live).length, 3);
+  assert.deepEqual(comparePassages(PAST, PAST), { past: "", live: "" });
+});
+
+test("a clause that only lost its link text is not reported as removed", () => {
+  const old = "You may opt out of arbitration within 30 days by filling out this form(opens in a new window).";
+  const now = "You may opt out of arbitration within 30 days by filling out [this form](https://example.com/f).";
+  assert.deepEqual(comparePassages(old, now), { past: "", live: "" });
+  const claim = { topic: "Arbitration", before: old, after: null, severity: "critical" as const, impact: "Gone." };
+  assert.equal(checkClauses([claim], old, now).clauses.length, 0);
+  assert.equal(checkClauses([claim], old, now.replace("this form", "our new online form")).clauses.length, 0);
 });
 
 test("checkClauses drops invented quotes and false removals", () => {
@@ -83,6 +91,22 @@ test("createAudit saves the full dossier and getAudit hides it until sealed", as
 
   writeFileSync(path, JSON.stringify({ ...saved, status: "sealed" }));
   assert.equal((await getAudit(audit_id)).audit.bundle!.past_text, PAST);
+});
+
+test("falls back to the Internet Archive while Time Machine is disabled, and says so", async () => {
+  const off = { code: "time_machine_not_enabled" };
+  fakeKeenable({
+    "/v1/time-machine/fetch": off,
+    "/v1/time-machine/search": off,
+    "/v1/search": { results: [] },
+    "/v1/fetch": {
+      results: [{ url: "https://web.archive.org/web/20240502030405/https://www.example.com/terms", content: PAST, usage: {} }],
+    },
+  });
+  const { audit_id } = await createAudit(input, async () => ({ clauses: [], llm: { provider: "claude", model: "fake" } }));
+  const { bundle } = JSON.parse(readFileSync(join(process.env.DATA_DIR!, "audits", `${audit_id}.json`), "utf8"));
+  assert.equal(bundle.past_source, "internet_archive");
+  assert.equal(bundle.acquired_at, "2024-05-02T03:04:05Z");
 });
 
 test("errors carry a code the API can return", async () => {
