@@ -3,7 +3,17 @@
 Concise cheat sheet for the 2-minute pitch and Q&A. Every figure below comes either from our verified 98-case evidence base (`docs/research/cases/`) or from live sponsor runs (`CHECKLIST.md`, `docs/VERIFIED_DEMO_CASES.md`).
 
 - Interactive visual report (live on boat): `/research/simulation.html`
-- Repo files: `docs/research/cases/simulation.html`, `docs/research/cases/cases.md`, `docs/research/cases/VERIFICATION.md`
+- Repo files: `docs/research/cases/PROCEDURAL_GAP_ANALYSIS.md`, `docs/research/cases/simulation.html`, `docs/research/cases/cases.md`, `docs/research/cases/VERIFICATION.md`
+
+---
+
+## 0. The Open Gap ("The Missing Middle" Nobody Covers Today)
+
+Corporate legal teams, M&A diligence advisors, compliance auditors, and litigators currently face two broken extremes:
+1. **Free ad-hoc Wayback screenshots (`$0`, manual hours):** No third-party seal, silent future-snapshot mistakes, and **excluded in 5 real court cases** in our dataset (`EU-42`, `EU-44`, `W-23`, `W-25`, `W-26`) for lack of archive authentication or completeness.
+2. **Formal forensic capture (`$500–$5,000+`, days/weeks):** Bailiff *constats d'huissier* (`EU-43`) or FRE 901 custodian affidavits (`W-27`/`W-47`) — essential for trial exhibits, but impossible to scale across a 25-URL M&A pre-signing sweep or Day-0 SaaS vendor dispute.
+
+**Where AsItWas inserts (`$19.80–$29` · `~15 s` · Keenable × CREEM):** Between those two extremes sits the *triage → counterparty escalation / M&A VDR / pre-audit → formal exhibit prep* corridor. Keenable Time Machine supplies retroactive historical reach with request IDs (refusing incomplete or post-`as_of` reads); our diff verifies every quote word-for-word; and a CREEM License Key (`sha256:<hash>` + `pack5` `402` quotas) supplies an independent third-party seal verifiable at `/verify` without an account. Full procedural breakdown across all 98 cases: `docs/research/cases/PROCEDURAL_GAP_ANALYSIS.md`.
 
 ---
 
@@ -38,9 +48,9 @@ Concise cheat sheet for the 2-minute pitch and Q&A. Every figure below comes eit
 
 Why Adobe is on a slide instead of live on stage: Keenable's live read of `https://www.adobe.com/legal/terms.html` intermittently drops bold words or truncates the ~78k-char page; our agent refuses incomplete reads (`page_text_incomplete`, PR #31) rather than hallucinate.
 
-All quotes below were checked word-for-word against Keenable Time Machine (`as_of = 1 Jun 2024`, `acquired_at = 2024-03-01T09:03:11Z`, 15 copies since 2023):
+All quotes below were checked word-for-word against Keenable Time Machine (`as_of = 1 Jun 2024`, `acquired_at = 2024-03-01T09:03:11Z`, 15 copies since 2023). On stage, frame it fairly: *Adobe added an explicit promise not to train generative AI on customer content* — do not claim why they changed it. (Also on live Notion pricing runs, Claude returns 7–9 clauses in ~13–14 s, always leading with *Member removal credit*, so avoid stating a fixed clause count on stage.)
 
-- **March 2024 copy:** Silent on generative AI model training.
+- **March 2024 copy:** *"Our automated systems may analyze your Content [...] using techniques such as machine learning in order to improve our Services and Software and the user experience."* (never mentions generative AI).
 - **Today's page (added):**
   - *"We will not use your Content to train generative AI models except for Content you chose to submit to the Adobe Stock marketplace…"*
   - *"This license does not give us permission to train generative AI models with your or your customers’ content."*
