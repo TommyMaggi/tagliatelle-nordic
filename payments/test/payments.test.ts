@@ -43,7 +43,7 @@ function fakeCreem() {
     if (path === "/v1/licenses/activate") {
       const l = licenses.get(body.key);
       if (!l) return err(404);
-      if (l.instances.length >= l.limit) return err(403);
+      if (l.instances.length >= l.limit) return new Response(JSON.stringify({ status: 400, message: ["Activation limit reached"] }), { status: 400 }); // live shape
       l.instances.push({ id: "ins_" + ++n, name: body.instance_name, status: "active", created_at: "2026-12-03T10:00:00Z" });
       return ok(lic(body.key));
     }

@@ -228,7 +228,10 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
         seals_total: s.activationLimit ?? PLANS[a.plan].seals,
       });
     } catch (e) {
-      if (e instanceof CreemError && e.status === 403) return json(402, { error: "no_activations_left" });
+      // Seen live: CREEM answers 400 "Activation limit reached" (docs said 403). Both mean the pack is spent.
+      if (e instanceof CreemError && (e.status === 403 || (e.status === 400 && /activation limit/i.test(JSON.stringify(e.body))))) {
+        return json(402, { error: "no_activations_left" });
+      }
       if (e instanceof CreemError && e.status === 404) return json(403, { error: "unknown_license_key" });
       return creemFailure(e, log);
     }
