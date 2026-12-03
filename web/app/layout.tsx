@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import ControlsDrawer from "./components/ControlsDrawer";
+import NavLinks from "./components/NavLinks";
 import { AsItWasLogo } from "./components/AsItWasLogo";
 
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -22,8 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AsItWasLogo />
           </Link>
           <nav>
-            <Link href="/demo">Live demo</Link>
-            <Link href="/verify">Verify a seal</Link>
+            <NavLinks />
             <ControlsDrawer />
           </nav>
         </header>

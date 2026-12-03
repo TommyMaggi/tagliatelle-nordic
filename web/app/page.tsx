@@ -59,7 +59,8 @@ const CREEM = [
 export default function Landing() {
   return (
     <div className="page landing">
-      <section className="hero land-hero">
+      <section className="land-top">
+      <div className="hero land-hero">
         <p className="eyebrow">For paralegal and litigation-support teams</p>
         <h1>
           They changed the terms.
@@ -79,6 +80,31 @@ export default function Landing() {
             Verify a seal
           </Link>
         </div>
+      </div>
+
+      {/* A specimen of what the demo produces, with the real clause from the Notion case (docs/VERIFIED_DEMO_CASES.md). */}
+      <figure className="specimen" aria-label="Example dossier from the live demo">
+        <div className="spec-head">
+          <span>notion.so/pricing</span>
+          <span>Clause 1 · critical</span>
+        </div>
+        <div className="spec-row before">
+          <span className="spec-date">Saved copy · 19 May 2024</span>
+          <p>&ldquo;If you removed members, your account <mark>will be credited</mark> in the same way.&rdquo;</p>
+        </div>
+        <div className="spec-row after">
+          <span className="spec-date">Live page · today</span>
+          <p>&ldquo;If you removed members, you <mark>will not receive credit</mark> but instead will still have use of that seat…&rdquo;</p>
+        </div>
+        <div className="spec-foot">
+          <span className="spec-check">✓ Both quotes found word for word</span>
+          <span className="spec-stamp" aria-hidden="true">
+            Sealed
+            <small>CREEM license key</small>
+          </span>
+        </div>
+        <figcaption>From the live demo. Archive by Keenable, seal by CREEM.</figcaption>
+      </figure>
       </section>
 
       <section className="card">
