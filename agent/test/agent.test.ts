@@ -182,3 +182,15 @@ test("a page that was read incompletely is refused, not certified", async () => 
   fakeKeenable(live("Terms"));
   await assert.rejects(createAudit(input, explain), { code: "page_text_incomplete" });
 });
+
+test("a missing Claude key is reported as such", async () => {
+  const saved = { ...process.env };
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.LLM_PROVIDER;
+  try {
+    fakeKeenable();
+    await assert.rejects(createAudit(input), { code: "missing_llm_key", status: 503 });
+  } finally {
+    Object.assign(process.env, saved);
+  }
+});
