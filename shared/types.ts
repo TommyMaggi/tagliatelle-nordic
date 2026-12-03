@@ -17,6 +17,7 @@ export type Bundle = {
   url: string;
   as_of: string; // the date the user asked about
   acquired_at: string; // the snapshot actually used
+  past_source: "keenable_time_machine" | "internet_archive"; // fallback while Time Machine returns 403
   keenable_session_id: string; // shared by every Keenable call of this audit
   keenable_request_ids: string[]; // X-Request-Id headers, when present
   past_text: string;
