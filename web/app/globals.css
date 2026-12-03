@@ -109,7 +109,6 @@ button, .primary, .ghost { font: inherit; cursor: pointer; }
 
 /* Clause diff: the past in blue, today neutral. Green is only for "verified". */
 .clauses { display: grid; gap: 10px; }
-.diff-legend { margin: 0 0 2px; font-size: 12.5px; }
 .clause-head { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 12px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
 .clause { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--minor); border-radius: 4px; padding: 12px; }
 .clause.sev-critical { border-left-color: var(--removed); }
