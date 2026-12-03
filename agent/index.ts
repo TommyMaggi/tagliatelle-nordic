@@ -5,6 +5,7 @@ import { checkClauses, comparePassages, looksDamaged } from "./diff.ts";
 import { AgentError } from "./errors.ts";
 import { KeenableSession } from "./keenable.ts";
 import { explainChanges } from "./llm.ts";
+import { type OlderAddress, olderAddresses } from "./older.ts";
 import { loadAudit, saveAudit } from "./store.ts";
 import { assertPublicUrl } from "./url.ts";
 
@@ -13,15 +14,18 @@ export { assertPublicUrl } from "./url.ts";
 
 const newId = (prefix: string) => prefix + randomUUID().replaceAll("-", "").slice(0, 20);
 
-/** POST /api/versions */
+/** POST /api/versions. With `to` and no copy before it, also suggests addresses that had one. */
 export async function getVersions(q: {
   url: string;
   from?: string;
   to?: string;
   collapse?: "week" | "month";
-}): Promise<{ url: string; versions: Version[] }> {
+}): Promise<{ url: string; versions: Version[]; alternatives?: OlderAddress[] }> {
   await assertPublicUrl(q.url);
-  return { url: q.url, versions: await new KeenableSession(newId("ver_")).versions(q) };
+  const keenable = new KeenableSession(newId("ver_"));
+  const versions = await keenable.versions(q);
+  if (versions.length || !q.to) return { url: q.url, versions };
+  return { url: q.url, versions, alternatives: await olderAddresses(keenable, q.url, q.to) };
 }
 
 const incomplete = (which: string) =>

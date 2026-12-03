@@ -26,6 +26,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ url, from, collapse: "month" }),
     }),
+  /** Addresses on the same site that had a saved copy on or before `day`. Suggestions only: the visitor decides. */
+  olderAddresses: (url: string, day: string) => {
+    const to = new Date(Math.min(Date.parse(`${day}T23:59:59Z`), Date.now())).toISOString();
+    return call<{ alternatives?: { url: string; acquired_at: string }[] }>("/api/versions", {
+      method: "POST",
+      body: JSON.stringify({ url, to, collapse: "month" }),
+    }).then((r) => r.alternatives ?? []);
+  },
   audit: (url: string, as_of: string, acquired_at: string) =>
     call<{ audit_id: string; preview: Clause[]; acquired_at?: string; keenable_cost_usd?: string; clauses_total?: number }>("/api/audit", {
       method: "POST",

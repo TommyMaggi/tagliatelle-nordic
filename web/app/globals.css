@@ -263,3 +263,7 @@ body {
   .stamp { top: 16px; font-size: 20px; border-width: 3px; }
 }
 @media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
+
+/* Suggested older addresses */
+.older { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); display: flex; flex-wrap: wrap; gap: 8px; }
+.older p { flex-basis: 100%; margin: 0 0 2px; font-size: 14px; }
