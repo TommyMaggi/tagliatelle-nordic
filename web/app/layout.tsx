@@ -22,7 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AsItWasLogo />
           </Link>
           <nav>
-            <Link href="/">Audit a page</Link>
+            <Link href="/demo">Live demo</Link>
             <Link href="/verify">Verify a seal</Link>
             <ControlsDrawer />
           </nav>

@@ -81,7 +81,7 @@ function Verify() {
         {empty && (
           <p className="muted">
             Open this page from the <strong>Check this seal</strong> button of a sealed dossier, or paste the seal id
-            printed on it. No dossier yet? <Link href="/">Audit a page</Link>.
+            printed on it. No dossier yet? <Link href="/demo">Try the live demo</Link>.
           </p>
         )}
         <label>
