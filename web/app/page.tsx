@@ -7,10 +7,11 @@ import Clauses from "./components/Clauses";
 import { api, ApiError, closestVersion, explain, fmtDate, unitEconomics, type Audit, type Clause, type Version } from "./lib/api";
 
 // Pre-tested on Keenable Time Machine (docs/DEMO.md). A judge can type any other public page.
+// Verified demo cases (docs/VERIFIED_DEMO_CASES.md): real saved copies and real changes on Keenable Time Machine.
 const SAMPLES = [
-  { label: "OpenAI terms", url: "https://openai.com/policies/terms-of-use" },
-  { label: "Stripe pricing", url: "https://stripe.com/pricing" },
-  { label: "Dropbox terms", url: "https://www.dropbox.com/terms" },
+  { label: "Adobe terms", url: "https://www.adobe.com/legal/terms.html" },
+  { label: "Notion pricing", url: "https://www.notion.so/pricing" },
+  { label: "OpenAI terms", url: "https://openai.com/policies/terms-of-use/" },
 ];
 
 const STEPS = ["Snapshot on that date", "Page today", "Context before that date", "Clause-by-clause diff"];
