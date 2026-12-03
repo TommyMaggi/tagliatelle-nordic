@@ -143,10 +143,18 @@ Check a running server end to end in about 3 seconds, with no purchase and no AI
 node buyer-agent/preflight.ts https://box-node-0adf20c0cfe4006a-3000.on.boat.dev
 ```
 
+It checks 9 things: the three pages, the CREEM return redirect, Keenable versions, a sealed dossier with the key
+masked, its seal (valid), an edited copy (tampered) and the five security controls. The default sealed dossier exists
+only on the live app; against your own server, pass one of your sealed audit ids as a second argument.
+
+The live app runs in a [boat](https://boat.dev) sandbox as a systemd service that restarts on its own, also after a
+reboot. Deploy and restart steps are in [docs/BOAT.md](docs/BOAT.md).
+
 ### An AI agent that buys on its own
 
 With a pack key bought in test mode in `BUYER_LICENSE_KEY`, the buyer agent finds the copy, compares, seals and
-verifies with no human. When the pack is spent the API answers 402 with a CREEM checkout link.
+verifies with no human. When the pack is spent the API answers 402 with a CREEM checkout link. It calls `APP_URL`
+(default `http://localhost:3000`); set it to the live app URL to run it against boat.
 
 ```bash
 node --env-file=.env.local buyer-agent/buy.ts https://www.notion.so/pricing 2024-06-01
