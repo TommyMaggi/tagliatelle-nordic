@@ -30,6 +30,8 @@ export interface PaymentsStore {
   findByLicenseKey(licenseKey: string): Promise<PaidAudit | undefined>;
   /** The dossier bundle built by the server (agent/), the only thing seal will hash. */
   getBundle(auditId: string): Promise<unknown | undefined>;
+  /** The paid audit sealed by this CREEM activation (lets /verify work without the license key in the URL). */
+  findBySealInstance(instanceId: string): Promise<PaidAudit | undefined>;
   savePendingCheckout(p: PendingCheckout): Promise<void>;
   getPendingCheckout(auditId: string): Promise<PendingCheckout | undefined>;
 }
@@ -58,6 +60,9 @@ export class MemoryStore implements PaymentsStore {
   }
   async findByLicenseKey(licenseKey: string): Promise<PaidAudit | undefined> {
     return Object.values(this.state.audits).find((a) => a.licenseKey === licenseKey);
+  }
+  async findBySealInstance(instanceId: string): Promise<PaidAudit | undefined> {
+    return Object.values(this.state.audits).find((a) => a.sealed?.instanceId === instanceId);
   }
   async savePendingCheckout(p: PendingCheckout): Promise<void> {
     (this.state.pending ??= {})[p.auditId] = p;

@@ -38,13 +38,13 @@ for (let i = 0; i < 400; i++) {
   await new Promise((r) => setTimeout(r, 1500));
 }
 if (!st?.paid) throw new Error("timed out waiting for payment");
-console.log(`status -> paid, plan ${st.plan}, via ${st.via ?? "webhook"}, key …${String(st.license_key).slice(-4)}`);
+console.log(`status -> paid, plan ${st.plan}, via ${st.via ?? "webhook"}, key ${st.license_key_hint}`);
 
 const forged = await call("POST", "/api/seal", { audit_id: auditId, bundle: { ...bundle, clauses: [] } });
 console.log(`seal (with a forged bundle in the request, ignored) -> ${forged.status}, hash ${String(forged.body.hash).slice(0, 16)}…, seals ${forged.body.seals_used}/${forged.body.seals_total}`);
 
-const good = await call("POST", "/api/verify", { license_key: st.license_key, instance_id: forged.body.instance_id, bundle });
-const bad = await call("POST", "/api/verify", { license_key: st.license_key, instance_id: forged.body.instance_id, bundle: { ...bundle, clauses: [{ id: "7.2", before: "30 days", after: "15 days" }] } });
+const good = await call("POST", "/api/verify", { instance_id: forged.body.instance_id, bundle });
+const bad = await call("POST", "/api/verify", { instance_id: forged.body.instance_id, bundle: { ...bundle, clauses: [{ id: "7.2", before: "30 days", after: "15 days" }] } });
 console.log(`verify stored bundle -> ${good.body.status}   verify tampered -> ${bad.body.status}`);
 
 const ok = seal0.status === 402 && forged.status === 200 && good.body.status === "valid" && bad.body.status === "tampered";

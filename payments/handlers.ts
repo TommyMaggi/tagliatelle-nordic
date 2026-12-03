@@ -8,7 +8,10 @@
 //                             seals the bundle stored server-side in data/audits/<audit_id>.json (a bundle in the
 //                             request is ignored); 409 bundle_not_ready, 402 not_paid | no_activations_left,
 //                             403 if the key belongs to another paid audit
-//   POST /api/verify          {license_key, instance_id, bundle?}     -> VerifyResult
+//   POST /api/verify          {instance_id, bundle?, license_key?}    -> VerifyResult
+//                             the license key is looked up server-side from the seal: public verify links and QR
+//                             codes never carry it (a pack key in a URL would let anyone spend its seals)
+//   GET  /api/payments/status never returns the full key either (audit ids appear in URLs): only license_key_hint
 import { CreemError, licenseKeysOfCheckout, type CreemClient } from "./creem.ts";
 import { isPlan, PLANS } from "./products.ts";
 import { sealDossier, verifyDossier } from "./seal.ts";
@@ -158,7 +161,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       if (a) via = "checkout_poll";
     }
     if (!a) return json(200, { paid: false });
-    return json(200, { paid: true, plan: a.plan, license_key: a.licenseKey, sealed: a.sealed ?? null, ...(via ? { via } : {}) });
+    return json(200, { paid: true, plan: a.plan, license_key_hint: `…${a.licenseKey.slice(-4)}`, sealed: a.sealed ?? null, ...(via ? { via } : {}) });
   }
 
   async function seal(req: Request): Promise<Response> {
@@ -204,9 +207,15 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
 
   async function verify(req: Request): Promise<Response> {
     const b = await readJson(req);
-    const key = String(b?.license_key ?? "");
     const inst = String(b?.instance_id ?? "");
-    if (!key || key.length > 200 || !inst || inst.length > 200) return json(400, { error: "license_key and instance_id required" });
+    if (!inst || inst.length > 200) return json(400, { error: "instance_id required" });
+    let key = typeof b?.license_key === "string" ? b.license_key : "";
+    if (key.length > 200) return json(400, { error: "license_key too long" });
+    if (!key) {
+      const owner = await deps.store.findBySealInstance(inst);
+      if (!owner) return json(200, { status: "unknown_key", valid: false, hash_match: null, sealed_hash: null, bundle_hash: null, license_status: null, sealed_at: null });
+      key = owner.licenseKey;
+    }
     try {
       const r = await verifyDossier(deps.creem, key, inst, b.bundle);
       return json(200, {
