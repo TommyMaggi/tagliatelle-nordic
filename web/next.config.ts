@@ -12,7 +12,9 @@ const config: NextConfig = {
   // web/app/api imports agent/, payments/ and shared/ from the repo root.
   turbopack: { root },
   outputFileTracingRoot: root,
-  experimental: { externalDir: true },
+  experimental: { externalDir: true, agentUpgrade: false },
+  // The repo already has its own AGENTS.md; do not generate one in web/.
+  agentRules: false,
   typescript: { ignoreBuildErrors: false },
 };
 
