@@ -174,7 +174,10 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     const givenKey = typeof b.license_key === "string" && b.license_key.length <= 200 ? b.license_key : undefined;
     let a: PaidAudit | undefined = (await deps.store.getPaidAudit(b.audit_id)) ?? (givenKey ? undefined : await reconcile(b.audit_id));
     if (a && givenKey && givenKey !== a.licenseKey) return json(403, { error: "license_key does not belong to this audit" });
-    if (a?.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, license_key: a.licenseKey, already: true });
+    // The full key goes back only to a caller who sent it (buyer agent). Anyone else knows just the audit id, which
+    // travels in URLs, so they get the hint: a pack key would let them spend the remaining seals.
+    const keyOut = (k: string) => (givenKey === k ? { license_key: k } : {});
+    if (a?.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, ...keyOut(a.licenseKey), license_key_hint: `…${a.licenseKey.slice(-4)}`, already: true });
     if (!a && givenKey) {
       // A key bought earlier (a pack, or a buyer agent's pack) seals a new audit: CREEM itself enforces the activation limit.
       const owner = await deps.store.findByLicenseKey(givenKey);
@@ -194,7 +197,8 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       return json(200, {
         instance_id: s.instanceId,
         hash: s.hash,
-        license_key: a.licenseKey,
+        ...keyOut(a.licenseKey),
+        license_key_hint: `…${a.licenseKey.slice(-4)}`,
         seals_used: s.activation,
         seals_total: s.activationLimit ?? PLANS[a.plan].seals,
       });
@@ -209,7 +213,8 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     const b = await readJson(req);
     const inst = String(b?.instance_id ?? "");
     if (!inst || inst.length > 200) return json(400, { error: "instance_id required" });
-    let key = typeof b?.license_key === "string" ? b.license_key : "";
+    // A hint ("…ABCD", from a seal response or an old link) is not a key: look the key up from the seal instead.
+    let key = typeof b?.license_key === "string" && !b.license_key.startsWith("…") && b.license_key !== "undefined" ? b.license_key : "";
     if (key.length > 200) return json(400, { error: "license_key too long" });
     if (!key) {
       const owner = await deps.store.findBySealInstance(inst);
