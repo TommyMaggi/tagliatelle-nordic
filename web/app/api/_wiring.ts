@@ -119,11 +119,17 @@ export async function createAudit(req: Request): Promise<Response> {
 }
 
 // GET /api/audit/:audit_id -> {audit}. Read-only polling: not logged.
+// Audit ids travel in public links (/verify?audit_id=..., QR codes), so this public read never returns the
+// license key: a pack key would let anyone spend its remaining seals. Only its last 4 characters, as a hint.
+// The buyer gets the full key from POST /api/seal; /api/verify finds the key from the seal (#36).
 export async function getAudit(auditId: string): Promise<Response> {
   if (!AUDIT_ID.test(auditId)) return json(400, { error: "bad audit_id" });
   return guard("audit", async () => {
     const audit = await agent.getAudit(auditId);
-    return audit ? json(200, { audit }) : json(404, { error: "audit_not_found" });
+    if (!audit) return json(404, { error: "audit_not_found" });
+    const key = audit.license_key;
+    const masked = { ...audit, license_key: null, license_key_hint: key ? key.slice(-4) : null };
+    return json(200, { audit: masked });
   });
 }
 
