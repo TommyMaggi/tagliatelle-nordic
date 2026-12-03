@@ -15,7 +15,7 @@ curl -s -D - https://api.keenable.ai/v1/time-machine/versions -H "X-API-Key: $KE
   -d '{"url":"https://stripe.com/pricing","from":"2024-01-01T00:00:00Z","collapse":"month","limit":24}'
 ```
 
-- 200 with `versions`: Go. Repeat on 5 real terms or pricing pages and keep the 2 with the most snapshots for the demo (write them in `docs/DEMO.md`).
+- 200 with `versions`: Go. Repeat on 5 real terms or pricing pages and keep the 2 with the most snapshots for the demo (write them in `docs/DEMO_SCRIPT.md`).
 - 403 `Feature not enabled`: copy `request_id` and the `X-Request-Id` header, ask the Keenable staff at the venue right away (or support@keenable.ai). Meanwhile build against plain `/v1/search` with `query_time` and live `/v1/fetch`.
 
 **Test 2, CREEM (stream 2).** First, in the test-mode dashboard: create the $29 product with Delivery > License key (1 activation) and the $99 product with a license key limited to 5 activations; put both ids in `.env.local` (`PRODUCT_SINGLE_ID`, `PRODUCT_PACK5_ID`). Then:
@@ -51,6 +51,6 @@ Over 5 s or an error: set `LLM_PROVIDER=claude` and keep going; Verda comes back
 |---|---|---|
 | T+30 min, Go/No-Go | Tests 1 to 4 pass, or each failure has its fallback chosen | The lead decides the fallback within 10 minutes and posts it with `@all` |
 | T+3 h, integration | On `main`: URL -> real timeline -> preview diff in the UI; CREEM checkout -> webhook -> seal -> `status: "sealed"` | Cut context search and the ticker until this works |
-| T+6 h, feature freeze | The demo in `docs/DEMO.md` runs end to end twice in a row on the deployed URL, `/verify` works from a phone, the buyer agent buys with a pack key | Drop the agent moment, then Verda; record the video from what runs |
+| T+6 h, feature freeze | The demo in `docs/DEMO_SCRIPT.md` runs end to end twice in a row on the deployed URL, `/verify` works from a phone, the buyer agent buys with a pack key | Drop the agent moment, then Verda; record the video from what runs |
 
 After T+6 h: no new features, only fixes, the video (by 18:30) and the pitch.
