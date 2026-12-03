@@ -47,16 +47,24 @@ export async function createAudit(
       console.warn("[agent] context search failed:", e.message);
       return [];
     });
-  const [found, related] = await Promise.all([
-    explain({
-      url: q.url,
-      acquired_at: past.acquired_at,
-      ...comparePassages(past.text, live.text),
-    }),
+  const diff = comparePassages(past.text, live.text);
+  const diffInput = { url: q.url, acquired_at: past.acquired_at, ...diff };
+  const unchangedLlm: Bundle["llm"] =
+    process.env.LLM_PROVIDER === "verda" && process.env.VERDA_INFERENCE_API_KEY
+      ? { provider: "verda", model: process.env.VERDA_MODEL || "deepseek-4-1-flash-1017" }
+      : { provider: "claude", model: process.env.CLAUDE_MODEL || "claude-opus-5-5" };
+
+  let [found, related] = await Promise.all([
+    !diff.past && !diff.live ? Promise.resolve({ clauses: [], llm: unchangedLlm }) : explain(diffInput),
     context,
   ]);
 
-  const { clauses, rejected } = checkClauses(found.clauses, past.text, live.text);
+  let { clauses, rejected } = checkClauses(found.clauses, past.text, live.text);
+  if (rejected && !clauses.length && found.llm.provider === "verda" && process.env.ANTHROPIC_API_KEY) {
+    console.warn(`[agent] ${audit_id}: Verda quotes did not check out, retrying with Claude`);
+    found = await explain(diffInput, { forceClaude: true });
+    ({ clauses, rejected } = checkClauses(found.clauses, past.text, live.text));
+  }
   if (rejected) console.warn(`[agent] ${audit_id}: dropped ${rejected} clauses whose quotes did not check out`);
   if (rejected && !clauses.length) {
     throw new AgentError(502, "quotes_not_verified", "No clause could be verified against the page text. Try again.");
