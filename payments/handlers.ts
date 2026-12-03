@@ -8,7 +8,10 @@
 //                             seals the bundle stored server-side in data/audits/<audit_id>.json (a bundle in the
 //                             request is ignored); 409 bundle_not_ready, 402 not_paid | no_activations_left,
 //                             403 if the key belongs to another paid audit
-//   POST /api/verify          {license_key, instance_id, bundle?}     -> VerifyResult
+//   POST /api/verify          {instance_id, bundle?, license_key?}    -> VerifyResult
+//                             the license key is looked up server-side from the seal: public verify links and QR
+//                             codes never carry it (a pack key in a URL would let anyone spend its seals)
+//   GET  /api/payments/status never returns the full key either (audit ids appear in URLs): only license_key_hint
 import { CreemError, licenseKeysOfCheckout, type CreemClient } from "./creem.ts";
 import { isPlan, PLANS } from "./products.ts";
 import { sealDossier, verifyDossier } from "./seal.ts";
@@ -158,7 +161,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       if (a) via = "checkout_poll";
     }
     if (!a) return json(200, { paid: false });
-    return json(200, { paid: true, plan: a.plan, license_key: a.licenseKey, sealed: a.sealed ?? null, ...(via ? { via } : {}) });
+    return json(200, { paid: true, plan: a.plan, license_key_hint: `…${a.licenseKey.slice(-4)}`, sealed: a.sealed ?? null, ...(via ? { via } : {}) });
   }
 
   async function seal(req: Request): Promise<Response> {
@@ -171,7 +174,10 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     const givenKey = typeof b.license_key === "string" && b.license_key.length <= 200 ? b.license_key : undefined;
     let a: PaidAudit | undefined = (await deps.store.getPaidAudit(b.audit_id)) ?? (givenKey ? undefined : await reconcile(b.audit_id));
     if (a && givenKey && givenKey !== a.licenseKey) return json(403, { error: "license_key does not belong to this audit" });
-    if (a?.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, license_key: a.licenseKey, already: true });
+    // The full key goes back only to a caller who sent it (buyer agent). Anyone else knows just the audit id, which
+    // travels in URLs, so they get the hint: a pack key would let them spend the remaining seals.
+    const keyOut = (k: string) => (givenKey === k ? { license_key: k } : {});
+    if (a?.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, ...keyOut(a.licenseKey), license_key_hint: `…${a.licenseKey.slice(-4)}`, already: true });
     if (!a && givenKey) {
       // A key bought earlier (a pack, or a buyer agent's pack) seals a new audit: CREEM itself enforces the activation limit.
       const owner = await deps.store.findByLicenseKey(givenKey);
@@ -191,7 +197,8 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       return json(200, {
         instance_id: s.instanceId,
         hash: s.hash,
-        license_key: a.licenseKey,
+        ...keyOut(a.licenseKey),
+        license_key_hint: `…${a.licenseKey.slice(-4)}`,
         seals_used: s.activation,
         seals_total: s.activationLimit ?? PLANS[a.plan].seals,
       });
@@ -204,9 +211,16 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
 
   async function verify(req: Request): Promise<Response> {
     const b = await readJson(req);
-    const key = String(b?.license_key ?? "");
     const inst = String(b?.instance_id ?? "");
-    if (!key || key.length > 200 || !inst || inst.length > 200) return json(400, { error: "license_key and instance_id required" });
+    if (!inst || inst.length > 200) return json(400, { error: "instance_id required" });
+    // A hint ("…ABCD", from a seal response or an old link) is not a key: look the key up from the seal instead.
+    let key = typeof b?.license_key === "string" && !b.license_key.startsWith("…") && b.license_key !== "undefined" ? b.license_key : "";
+    if (key.length > 200) return json(400, { error: "license_key too long" });
+    if (!key) {
+      const owner = await deps.store.findBySealInstance(inst);
+      if (!owner) return json(200, { status: "unknown_key", valid: false, hash_match: null, sealed_hash: null, bundle_hash: null, license_status: null, sealed_at: null });
+      key = owner.licenseKey;
+    }
     try {
       const r = await verifyDossier(deps.creem, key, inst, b.bundle);
       return json(200, {

@@ -90,7 +90,8 @@ test("createAudit saves the full dossier and getAudit hides it until sealed", as
   assert.equal(saved.bundle.keenable_request_ids.length, 3);
   assert.equal((await getAudit(audit_id))!.bundle, null);
 
-  writeFileSync(path, JSON.stringify({ ...saved, status: "sealed" }));
+  writeFileSync(path, JSON.stringify({ ...saved, status: "sealed", license_key: "AAAAA-BBBBB-12345" }));
+  assert.equal((await getAudit(audit_id))!.license_key, "…2345");
   assert.equal((await getAudit(audit_id))!.bundle!.past_text, PAST);
 });
 
@@ -181,4 +182,16 @@ test("a page that was read incompletely is refused, not certified", async () => 
   assert.equal(calls.filter((c) => c.path === "/v1/fetch").length, 4);
   fakeKeenable(live("Terms"));
   await assert.rejects(createAudit(input, explain), { code: "page_text_incomplete" });
+});
+
+test("a missing Claude key is reported as such", async () => {
+  const saved = { ...process.env };
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.LLM_PROVIDER;
+  try {
+    fakeKeenable();
+    await assert.rejects(createAudit(input), { code: "missing_llm_key", status: 503 });
+  } finally {
+    Object.assign(process.env, saved);
+  }
 });

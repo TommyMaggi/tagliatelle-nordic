@@ -232,7 +232,7 @@ test("no webhook: status asks CREEM for the checkout, then seal works (demo with
   Object.assign(checkouts.get(co.checkout_id)!, { status: "completed", order: { id: "ord_9", license_keys: [{ key: "KEY-NW" }] } });
   await new Promise((r) => setTimeout(r, 1050)); // status throttles CREEM polls to one a second per audit
   const st = await (await h.status(get())).json();
-  assert.deepEqual([st.paid, st.license_key, st.via], [true, "KEY-NW", "checkout_poll"]);
+  assert.deepEqual([st.paid, st.license_key, st.license_key_hint, st.via], [true, undefined, "…Y-NW", "checkout_poll"]);
 
   const sealed = await (await h.seal(post("/api/seal", { audit_id: "aud_nw" }))).json();
   assert.equal(sealed.hash, bundleHash(BUNDLE));
@@ -249,4 +249,39 @@ test("checkout still opens when CREEM refuses a local success_url", async () => 
   const r = await h.checkout(post("/api/checkout", { audit_id: "aud_loc", plan: "single" }));
   assert.equal(r.status, 200);
   assert.ok(logs.some((l) => l.includes("without it")));
+});
+
+test("verify works from the seal id alone: public links and QR codes never carry the license key", async () => {
+  const { h, licenses, store } = setup();
+  licenses.set("PACK-SECRET", { limit: 5, instances: [] });
+  store.bundles.set("aud_q", BUNDLE);
+  const sealed = await (await h.seal(post("/api/seal", { audit_id: "aud_q", license_key: "PACK-SECRET" }))).json();
+  const v = await (await h.verify(post("/api/verify", { instance_id: sealed.instance_id, bundle: BUNDLE }))).json();
+  assert.equal(v.status, "valid");
+  const t = await (await h.verify(post("/api/verify", { instance_id: sealed.instance_id, bundle: { ...BUNDLE, url: "x" } }))).json();
+  assert.equal(t.status, "tampered");
+  const u = await (await h.verify(post("/api/verify", { instance_id: "ins_nope" }))).json();
+  assert.equal(u.status, "unknown_key");
+  assert.equal((await h.verify(post("/api/verify", {}))).status, 400);
+  const st = await (await h.status(new Request("http://x/api/payments/status?audit_id=aud_q"))).json();
+  assert.equal(JSON.stringify(st).includes("PACK-SECRET"), false);
+});
+
+test("seal never returns the full key to a caller who only knows the audit id", async () => {
+  const { h, licenses, store } = setup();
+  licenses.set("KEY-LEAK", { limit: 1, instances: [] });
+  store.bundles.set("aud_l", BUNDLE);
+  const raw = completedEvent("evt_l", "aud_l", "KEY-LEAK");
+  await h.webhook(post("/api/webhooks/creem", raw, { "creem-signature": signBody(raw, SECRET) }));
+  const first = await (await h.seal(post("/api/seal", { audit_id: "aud_l" }))).json();
+  const again = await (await h.seal(post("/api/seal", { audit_id: "aud_l" }))).json();
+  for (const r of [first, again]) {
+    assert.equal(JSON.stringify(r).includes("KEY-LEAK"), false);
+    assert.deepEqual([r.license_key, r.license_key_hint], [undefined, "…LEAK"]);
+  }
+  const owner = await (await h.seal(post("/api/seal", { audit_id: "aud_l", license_key: "KEY-LEAK" }))).json();
+  assert.equal(owner.license_key, "KEY-LEAK");
+  // the UI builds its verify link from what seal returned: the hint must still verify
+  const v = await (await h.verify(post("/api/verify", { license_key: first.license_key_hint, instance_id: first.instance_id, bundle: BUNDLE }))).json();
+  assert.equal(v.status, "valid");
 });

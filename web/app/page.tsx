@@ -38,7 +38,7 @@ function AuditFlow() {
   const [preview, setPreview] = useState<Clause[]>([]);
   const [previewMeta, setPreviewMeta] = useState<{ acquired_at?: string; keenable_cost_usd?: string; clauses_total?: number; seconds: number } | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
-  const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key: string } | null>(null);
+  const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key?: string; license_key_hint?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const asOfIso = `${asOf}T00:00:00Z`;
@@ -185,7 +185,8 @@ function AuditFlow() {
   const price = plan === "pack5" ? 99 / 5 : 29;
   const econ = bundle ? unitEconomics(Number(bundle.keenable_cost_usd) || 0, 0, price) : null;
   const verifyHref =
-    seal && `/verify?license_key=${encodeURIComponent(seal.license_key)}&instance_id=${encodeURIComponent(seal.instance_id)}&audit_id=${encodeURIComponent(auditId ?? "")}`;
+    // The link carries only the seal id: a license key in a URL would let anyone spend a pack's remaining seals.
+    seal && `/verify?instance_id=${encodeURIComponent(seal.instance_id)}&audit_id=${encodeURIComponent(auditId ?? "")}`;
 
   return (
     <div className="page">
@@ -382,9 +383,22 @@ function AuditFlow() {
             <dd>
               <code>{seal.hash}</code>
             </dd>
+            <dt>Seal id</dt>
+            <dd>
+              <code>{seal.instance_id}</code>
+            </dd>
             <dt>License key</dt>
             <dd>
-              <code>{seal.license_key}</code>
+              {/* After a reload the server may return only the last 4 characters (license_key_hint). */}
+              <code>••••{(seal.license_key ?? seal.license_key_hint ?? "").slice(-4)}</code>{" "}
+              {seal.license_key && seal.license_key.length > 8 ? (
+                <button className="link" onClick={() => navigator.clipboard.writeText(seal.license_key!)}>
+                  Copy key
+                </button>
+              ) : (
+                <span className="muted">For security the full key is shown only right after payment.</span>
+              )}
+              <span className="muted"> Keep it private: with a pack, it buys the remaining seals.</span>
             </dd>
             <dt>Archive session</dt>
             <dd>

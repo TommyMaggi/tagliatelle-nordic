@@ -122,6 +122,7 @@ export async function explainChanges(input: DiffInput, opts?: { forceClaude?: bo
       console.warn("[agent] Verda failed, using Claude:", (e as Error).message);
     }
   }
+  if (!process.env.ANTHROPIC_API_KEY) throw new AgentError(503, "missing_llm_key", "ANTHROPIC_API_KEY is not set");
   try {
     return await viaClaude(input);
   } catch (e) {

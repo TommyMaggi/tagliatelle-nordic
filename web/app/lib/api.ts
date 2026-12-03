@@ -41,12 +41,12 @@ export const api = {
       `/api/payments/status?audit_id=${encodeURIComponent(audit_id)}`,
     ),
   seal: (audit_id: string) =>
-    call<{ instance_id: string; hash: string; license_key: string; seals_used?: number; seals_total?: number }>(
+    call<{ instance_id: string; hash: string; license_key?: string; license_key_hint?: string; seals_used?: number; seals_total?: number }>(
       "/api/seal",
       { method: "POST", body: JSON.stringify({ audit_id }) },
     ),
   getAudit: (audit_id: string) => call<{ audit: Audit }>(`/api/audit/${encodeURIComponent(audit_id)}`),
-  verify: (license_key: string, instance_id: string, bundle?: unknown) =>
+  verify: (instance_id: string, bundle?: unknown, license_key?: string) =>
     call<{
       status: "valid" | "tampered" | "unknown_key" | "revoked" | "not_sealed" | string;
       valid: boolean;
@@ -55,7 +55,10 @@ export const api = {
       bundle_hash: string | null;
       hash_match: boolean | null;
       sealed_at: string | null;
-    }>("/api/verify", { method: "POST", body: JSON.stringify({ license_key, instance_id, bundle }) }),
+    }>("/api/verify", {
+      method: "POST",
+      body: JSON.stringify({ instance_id, bundle, ...(license_key ? { license_key } : {}) }),
+    }),
   posture: () =>
     call<{
       controls: { id: string; name: string; mapping: string; active: boolean }[];
@@ -77,6 +80,7 @@ const MESSAGES: Record<string, string> = {
   page_too_long: "This page is too long to compare in one pass. Try a more specific page, such as the terms or pricing page.",
   archive_unavailable: "The backup archive did not answer. Try again in a moment.",
   quotes_not_verified: "We could not confirm the quotes word for word, so we did not show them. Try another date.",
+  missing_llm_key: "The AI comparison is not configured on this server: an API key is missing. This is a setup problem, not something to retry.",
   llm_failed: "The comparison step failed. Try again in a moment.",
   audit_failed: "The comparison failed. Try another date or page.",
   creem_error: "The payment service did not answer. Try again in a moment.",
