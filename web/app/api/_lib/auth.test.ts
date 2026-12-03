@@ -19,17 +19,21 @@ test("register, duplicate email guard, login and session token verification", ()
   try {
     const pass = "correct-horse-99";
     assert.throws(
-      () => registerUser(dir, { email: "bad@example.com", password: "short" }),
+      () => registerUser(dir, { email: "bad@example.com", password: pass, consent: false }),
+      (e: unknown) => e instanceof AuthError && e.status === 400 && e.code === "consent_required",
+    );
+    assert.throws(
+      () => registerUser(dir, { email: "bad@example.com", password: "short", consent: true }),
       (e: unknown) => e instanceof AuthError && e.status === 400 && e.code === "weak_password",
     );
 
-    const created = registerUser(dir, { email: "Counsel@Firm.eu ", password: pass, name: "Legal Desk" });
+    const created = registerUser(dir, { email: "Counsel@Firm.eu ", password: pass, name: "Legal Desk", consent: true });
     assert.equal(created.email, "counsel@firm.eu");
     assert.equal(created.name, "Legal Desk");
     assert.match(created.user_id, /^usr_/);
 
     assert.throws(
-      () => registerUser(dir, { email: "counsel@firm.eu", password: pass }),
+      () => registerUser(dir, { email: "counsel@firm.eu", password: pass, consent: true }),
       (e: unknown) => e instanceof AuthError && e.status === 409 && e.code === "email_exists",
     );
 
@@ -53,7 +57,7 @@ test("personal report library exposes sealed bundles without license_key and fil
   try {
     mkdirSync(join(dir, "audits"), { recursive: true });
     const pass = "archive-pass-88";
-    const user = registerUser(dir, { email: "auditor@firm.eu", password: pass });
+    const user = registerUser(dir, { email: "auditor@firm.eu", password: pass, consent: true });
 
     // 1. Sealed audit with sensitive license_key on disk (must NEVER leak via listUserReports)
     writeFileSync(
@@ -168,6 +172,8 @@ test("personal report library exposes sealed bundles without license_key and fil
     assert.equal(JSON.stringify(all).includes("key_never_expose"), false);
     assert.equal(all[1]?.audit_id, "aud_prev_2");
     assert.equal(all[1]?.bundle, null);
+    assert.equal(all[1]?.clauses_total, 1);
+    assert.equal(all[1]?.critical_count, 0);
     assert.equal(all[1]?.preview.length, 1);
 
     const sealedOnly = listUserReports(dir, user.user_id, { status: "sealed" });

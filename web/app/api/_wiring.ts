@@ -189,7 +189,7 @@ export async function authRegister(req: Request): Promise<Response> {
   const b = await body(req);
   const res = await guard("auth_register", async () => {
     const dataDir = process.env.DATA_DIR || "data";
-    const user = registerUser(dataDir, { email: b?.email, password: b?.password, name: b?.name });
+    const user = registerUser(dataDir, { email: b?.email, password: b?.password, name: b?.name, consent: b?.consent });
     const token = signSessionToken(user.user_id, dataDir);
     return json(201, { user }, { "set-cookie": sessionCookieHeader(token, req) });
   });

@@ -34,6 +34,7 @@ interface StoredUser {
   password_salt: string;
   password_hash: string;
   created_at: string;
+  consent_at?: string;
   saved_audits: SavedAuditRef[];
 }
 
@@ -210,8 +211,11 @@ function validatePassword(raw: unknown): string {
 
 export function registerUser(
   dataDir: string,
-  input: { email: unknown; password: unknown; name?: unknown },
+  input: { email: unknown; password: unknown; name?: unknown; consent?: unknown },
 ): PublicUser {
+  if (input.consent !== true) {
+    throw new AuthError(400, "consent_required", "Please confirm consent to store your account details.");
+  }
   const email = normalizeEmail(input.email);
   const password = validatePassword(input.password);
   const rawName = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
@@ -222,13 +226,15 @@ export function registerUser(
     throw new AuthError(409, "email_exists", "An account with this email already exists.");
   }
   const { salt, hash } = hashPassword(password);
+  const now = new Date().toISOString();
   const user: StoredUser = {
     user_id: `usr_${randomBytes(8).toString("hex")}`,
     email,
     name,
     password_salt: salt,
     password_hash: hash,
-    created_at: new Date().toISOString(),
+    created_at: now,
+    consent_at: now,
     saved_audits: [],
   };
   db.users[user.user_id] = user;
@@ -365,13 +371,13 @@ export function listUserReports(
     const status = raw.status ?? "preview";
     const preview = Array.isArray(raw.preview) ? raw.preview : [];
     const diskBundle = raw.bundle ?? null;
-    const clauses = diskBundle?.clauses ?? preview;
     const url = diskBundle?.url ?? ref.url ?? null;
     const asOf = diskBundle?.as_of ?? ref.as_of ?? null;
     const acquiredAt = diskBundle?.acquired_at ?? null;
 
-    // Never expose full bundle before sealing, and never include license_key anywhere.
+    // Never expose full bundle or hidden clause counts behind the paywall before sealing, and never include license_key.
     const safeBundle = status === "sealed" && diskBundle ? diskBundle : null;
+    const visibleClauses = safeBundle ? safeBundle.clauses : preview;
 
     return {
       audit_id: ref.audit_id,
@@ -381,9 +387,9 @@ export function listUserReports(
       domain: inferDomain(url),
       as_of: asOf,
       acquired_at: acquiredAt,
-      clauses_total: clauses.length,
-      critical_count: clauses.filter((c) => c.severity === "critical").length,
-      major_count: clauses.filter((c) => c.severity === "major").length,
+      clauses_total: visibleClauses.length,
+      critical_count: visibleClauses.filter((c) => c.severity === "critical").length,
+      major_count: visibleClauses.filter((c) => c.severity === "major").length,
       sha256: raw.sha256 ?? null,
       instance_id: raw.instance_id ?? null,
       preview,

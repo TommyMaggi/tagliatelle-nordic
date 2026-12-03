@@ -43,6 +43,7 @@ export default function AccountPage() {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [consent, setConsent] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,11 +108,15 @@ export default function AccountPage() {
 
   async function submitAuth(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === "register" && !consent) {
+      setError("Please confirm consent before creating an account.");
+      return;
+    }
     setAuthBusy(true);
     setError(null);
     try {
       const path = mode === "register" ? "/api/auth/register" : "/api/auth/login";
-      const payload = mode === "register" ? { email, name, password } : { email, password };
+      const payload = mode === "register" ? { email, name, password, consent } : { email, password };
       const res = await fetch(path, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -120,15 +125,17 @@ export default function AccountPage() {
       const data = (await res.json()) as { user?: PublicUser; error?: string };
       if (!res.ok || !data.user) {
         const msg =
-          data.error === "email_exists"
-            ? "An account with this email already exists."
-            : data.error === "weak_password"
-              ? "Password must be at least 8 characters."
-              : data.error === "invalid_email"
-                ? "Enter a valid email address."
-                : data.error === "invalid_credentials"
-                  ? "Email or password is incorrect."
-                  : data.error || "Authentication failed.";
+          data.error === "consent_required"
+            ? "Please confirm consent before creating an account."
+            : data.error === "email_exists"
+              ? "An account with this email already exists."
+              : data.error === "weak_password"
+                ? "Password must be at least 8 characters."
+                : data.error === "invalid_email"
+                  ? "Enter a valid email address."
+                  : data.error === "invalid_credentials"
+                    ? "Email or password is incorrect."
+                    : data.error || "Authentication failed.";
         throw new Error(msg);
       }
       setUser(data.user);
@@ -282,8 +289,21 @@ export default function AccountPage() {
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
               />
             </label>
+            {mode === "register" && (
+              <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12, lineHeight: 1.45 }}>
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0 }}
+                />
+                <span>
+                  I consent to storing my email and name on this server solely to save my AsItWas audit library (no third-party sharing; test demo storage).
+                </span>
+              </label>
+            )}
             <div>
-              <button type="submit" className="primary" disabled={authBusy}>
+              <button type="submit" className="primary" disabled={authBusy || (mode === "register" && !consent)}>
                 {authBusy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}
               </button>
             </div>
