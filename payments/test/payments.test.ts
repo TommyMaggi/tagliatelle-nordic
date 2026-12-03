@@ -155,10 +155,39 @@ test("pack5 key seals up to 5 different audits, then refuses", async () => {
     assert.equal(r.status, 200, `seal ${i}`);
   }
   const sixth = await h.seal(post("/api/seal", { audit_id: "aud_p5", license_key: "PACK", bundle: { ...BUNDLE, n: 5 } }));
-  assert.equal(sixth.status, 409);
-  // a single key cannot be borrowed by another audit
+  assert.equal(sixth.status, 402);
+  assert.equal((await sixth.json()).error, "no_activations_left");
+  // a single key used up on its audit cannot seal another one (CREEM refuses the 2nd activation)
   licenses.set("ONE", { limit: 1, instances: [] });
   const raw2 = completedEvent("evt_s", "aud_s", "ONE", "single");
   await h.webhook(post("/api/webhooks/creem", raw2, { "creem-signature": signBody(raw2, SECRET) }));
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_s", license_key: "ONE", bundle: BUNDLE }))).status, 200);
   assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_other", license_key: "ONE", bundle: BUNDLE }))).status, 402);
+  // a key that belongs to another paid audit is refused, and an unknown key too
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_s", license_key: "PACK", bundle: BUNDLE }))).status, 403);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_x", license_key: "NOPE", bundle: BUNDLE }))).status, 403);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_y", bundle: BUNDLE }))).status, 402);
+});
+
+test("AuditFileStore mirrors paid/sealed into the shared audit file and keeps agent fields", async () => {
+  const { mkdtempSync, writeFileSync, readFileSync, mkdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { AuditFileStore } = await import("../audit-file-store.ts");
+  const dir = mkdtempSync(join(tmpdir(), "pay-"));
+  mkdirSync(join(dir, "audits"), { recursive: true });
+  writeFileSync(join(dir, "audits", "aud_1.json"), JSON.stringify({ audit_id: "aud_1", status: "preview", preview: [{ topic: "Refunds" }], bundle: null }));
+  const s = new AuditFileStore(dir);
+  assert.equal(await s.markEventProcessed("evt_1"), true);
+  assert.equal(await s.markEventProcessed("evt_1"), false);
+  await s.savePaidAudit({ auditId: "aud_1", plan: "single", checkoutId: "ch_1", licenseKey: "K", paidAt: "t" });
+  let audit = JSON.parse(readFileSync(join(dir, "audits", "aud_1.json"), "utf8"));
+  assert.equal(audit.status, "paid");
+  assert.equal(audit.license_key, "K");
+  assert.equal(audit.preview[0].topic, "Refunds");
+  await s.savePaidAudit({ auditId: "aud_1", plan: "single", checkoutId: "ch_1", licenseKey: "K", paidAt: "t", sealed: { instanceId: "ins_1", hash: "abc", sealedAt: "t2" } });
+  audit = JSON.parse(readFileSync(join(dir, "audits", "aud_1.json"), "utf8"));
+  assert.deepEqual([audit.status, audit.instance_id, audit.sha256], ["sealed", "ins_1", "abc"]);
+  assert.equal((await s.findByLicenseKey("K"))?.auditId, "aud_1");
+  assert.equal(await s.getPaidAudit("../etc"), undefined);
 });

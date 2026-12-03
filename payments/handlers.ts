@@ -2,8 +2,8 @@
 //   POST /api/checkout        {audit_id, url, as_of, plan}            -> {checkout_id, checkout_url}
 //   POST /api/webhooks/creem  raw body + creem-signature              -> 200 (records paid audit + license key)
 //   GET  /api/payments/status?audit_id=...                            -> {paid, plan, license_key?, sealed?}
-//   POST /api/seal            {audit_id, bundle, license_key?}        -> {instance_id, hash, license_key}
-//                             (license_key only to reuse a pack5 key bought for another audit)
+//   POST /api/seal            {audit_id, license_key, bundle}         -> {instance_id, hash, license_key}
+//                             402 {error:"not_paid"|"no_activations_left"}, 403 if the key belongs to another paid audit
 //   POST /api/verify          {license_key, instance_id, bundle?}     -> VerifyResult
 import { CreemError, type CreemClient } from "./creem.ts";
 import { isPlan, PLANS } from "./products.ts";
@@ -111,16 +111,22 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     if (!b || !AUDIT_ID.test(String(b.audit_id ?? "")) || b.bundle === undefined) {
       return json(400, { error: "audit_id and bundle required" });
     }
+    const givenKey = typeof b.license_key === "string" && b.license_key.length <= 200 ? b.license_key : undefined;
     let a = await deps.store.getPaidAudit(b.audit_id);
-    if (!a && typeof b.license_key === "string") {
-      // A pack key bought for another audit can seal this one too (one activation per dossier).
-      const owner = await deps.store.findByLicenseKey(b.license_key);
-      if (owner?.plan === "pack5") {
-        a = { auditId: b.audit_id, plan: "pack5", checkoutId: owner.checkoutId, licenseKey: owner.licenseKey, paidAt: owner.paidAt };
-      }
+    if (a && givenKey && givenKey !== a.licenseKey) return json(403, { error: "license_key does not belong to this audit" });
+    if (a?.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, license_key: a.licenseKey, already: true });
+    if (!a && givenKey) {
+      // A key bought earlier (a pack, or a buyer agent's pack) seals a new audit: CREEM itself enforces the activation limit.
+      const owner = await deps.store.findByLicenseKey(givenKey);
+      a = {
+        auditId: b.audit_id,
+        plan: owner?.plan ?? "pack5",
+        checkoutId: owner?.checkoutId ?? "",
+        licenseKey: givenKey,
+        paidAt: owner?.paidAt ?? new Date().toISOString(),
+      };
     }
-    if (!a) return json(402, { error: "not paid" });
-    if (a.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, license_key: a.licenseKey, already: true });
+    if (!a) return json(402, { error: "not_paid" });
     try {
       const s = await sealDossier(deps.creem, a.licenseKey, b.bundle);
       a.sealed = { instanceId: s.instanceId, hash: s.hash, sealedAt: new Date().toISOString() };
@@ -133,7 +139,8 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
         seals_total: s.activationLimit ?? PLANS[a.plan].seals,
       });
     } catch (e) {
-      if (e instanceof CreemError && e.status === 403) return json(409, { error: "no seals left on this key" });
+      if (e instanceof CreemError && e.status === 403) return json(402, { error: "no_activations_left" });
+      if (e instanceof CreemError && e.status === 404) return json(403, { error: "unknown_license_key" });
       return creemFailure(e, log);
     }
   }

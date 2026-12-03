@@ -1,22 +1,27 @@
-// One call to wire payments from environment variables:
-//   CREEM_API_KEY, CREEM_WEBHOOK_SECRET   (secrets: only in the local gitignored env file)
-//   CREEM_API_BASE   default https://test-api.creem.io (Test Mode)
-//   APP_URL          default http://localhost:3000
-//   PAYMENTS_STORE   JSON file for paid audits, default payments/.data/store.json (gitignored)
-// Products are upserted by external_id at startup, so ids never need to be copied around.
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { createCreemClient, CREEM_TEST_BASE } from "./creem.ts";
-import { createPaymentsHandlers } from "./handlers.ts";
+// Wire payments from environment variables (names from .env.example, values only in the local gitignored env file):
+//   CREEM_API_KEY, CREEM_WEBHOOK_SECRET        secrets
+//   CREEM_API_BASE      default https://test-api.creem.io (Test Mode); live is refused
+//   PRODUCT_SINGLE_ID, PRODUCT_PACK5_ID        CREEM product ids; if empty they are upserted at startup by external_id
+//   APP_URL             default http://localhost:3000 (where the browser returns after paying)
+//   DATA_DIR            default "data" (shared audit files, see docs/CONTRACTS.md)
+//
+// In Next.js route handlers:
+//   import { getPayments } from "../../../../payments/index.ts";
+//   export const POST = async (req: Request) => (await getPayments()).handlers.checkout(req);
+import { AuditFileStore } from "./audit-file-store.ts";
+import { createCreemClient, CREEM_TEST_BASE, type CreemClient } from "./creem.ts";
+import { createPaymentsHandlers, type PaymentsHandlers } from "./handlers.ts";
 import { productInputs } from "./products.ts";
-import { JsonFileStore, type PaymentsStore } from "./store.ts";
+import type { PaymentsStore } from "./store.ts";
 
 export { createPaymentsHandlers } from "./handlers.ts";
 export { sealDossier, verifyDossier } from "./seal.ts";
 export { bundleHash, canonicalJson } from "./canonical.ts";
 export { PLANS } from "./products.ts";
+export { AuditFileStore } from "./audit-file-store.ts";
 
-export async function setupProducts(creem: ReturnType<typeof createCreemClient>, appUrl?: string) {
+/** Creates or updates both products (idempotent) and returns their ids. */
+export async function setupProducts(creem: CreemClient, appUrl?: string) {
   const inputs = productInputs(appUrl);
   const single = await creem.upsertProduct(inputs.single);
   const pack5 = await creem.upsertProduct(inputs.pack5);
@@ -26,23 +31,43 @@ export async function setupProducts(creem: ReturnType<typeof createCreemClient>,
   };
 }
 
-export async function paymentsFromEnv(env: Record<string, string | undefined> = process.env, store?: PaymentsStore) {
+export interface Payments {
+  creem: CreemClient;
+  handlers: PaymentsHandlers;
+  productIds: { single: string; pack5: string };
+}
+
+export async function paymentsFromEnv(
+  env: Record<string, string | undefined> = process.env,
+  store?: PaymentsStore,
+): Promise<Payments> {
   const base = env.CREEM_API_BASE || CREEM_TEST_BASE;
   if (!/test-api\.creem\.io/.test(base) && env.CREEM_ALLOW_LIVE !== "1") {
-    throw new Error("Refusing to start: CREEM_API_BASE is not Test Mode (set CREEM_ALLOW_LIVE=1 only after the hackathon)");
+    throw new Error("Refusing to start: CREEM_API_BASE is not Test Mode");
   }
   const creem = createCreemClient({ apiKey: env.CREEM_API_KEY ?? "", baseUrl: base });
   const appUrl = env.APP_URL || "http://localhost:3000";
-  const { ids } = await setupProducts(creem, appUrl);
-  const storePath = env.PAYMENTS_STORE || "payments/.data/store.json";
-  if (!store) mkdirSync(dirname(storePath), { recursive: true });
+  const productIds =
+    env.PRODUCT_SINGLE_ID && env.PRODUCT_PACK5_ID
+      ? { single: env.PRODUCT_SINGLE_ID, pack5: env.PRODUCT_PACK5_ID }
+      : (await setupProducts(creem, appUrl)).ids;
   const handlers = createPaymentsHandlers({
     creem,
-    store: store ?? new JsonFileStore(storePath),
+    store: store ?? new AuditFileStore(env.DATA_DIR || "data"),
     webhookSecret: env.CREEM_WEBHOOK_SECRET ?? "",
-    productIds: ids,
+    productIds,
     appUrl,
     log: (m, x) => console.log(`[payments] ${m}`, x ?? ""),
   });
-  return { creem, handlers, productIds: ids };
+  return { creem, handlers, productIds };
+}
+
+let cached: Promise<Payments> | undefined;
+/** One shared instance per server process (Next.js route handlers call this on every request). */
+export function getPayments(): Promise<Payments> {
+  cached ??= paymentsFromEnv().catch((e) => {
+    cached = undefined;
+    throw e;
+  });
+  return cached;
 }
