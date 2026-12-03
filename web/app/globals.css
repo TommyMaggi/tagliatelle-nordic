@@ -473,3 +473,34 @@ mark { border-radius: 1px; }
 .verdict .receipt dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 .form input { border-radius: 3px; font-family: var(--mono-font); border-color: #a1a1aa; }
 .form input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+
+/* Landing rework: screen-reader text, erase/retype rotator, collapsible steps */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.h1-fixed { display: block; }
+.erase { display: block; }
+.erase-stack { display: grid; text-align: left; }
+.erase-size, .erase-live { grid-area: 1 / 1; }
+.erase-size { visibility: hidden; }
+.erase-live { color: var(--accent); }
+.h1-rot { margin-top: 0.08em; }
+.erase-caret { display: inline-block; width: 0.1em; height: 0.85em; margin-left: 0.06em; vertical-align: -0.08em; background: var(--accent); animation: erase-blink 1s steps(1) infinite; }
+.erase-caret.is-erasing { width: 0.45em; height: 0.7em; background: #f9a8d4; border: 1px solid var(--ink); border-radius: 1px; animation: none; }
+.erase-suffix { color: inherit; }
+@keyframes erase-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .erase-caret { display: none; } }
+
+.cta .lede { max-width: 640px; margin: 0; }
+.cta .erase-live { color: inherit; }
+.cta .erase-rot { color: var(--accent); font-weight: 600; }
+.cta .erase-caret { height: 1em; vertical-align: -0.15em; }
+
+.flow { align-items: start; }
+.flow-step details { display: block; }
+.flow-step summary { display: grid; gap: 6px; cursor: pointer; list-style: none; padding-right: 22px; position: relative; }
+.flow-step summary::-webkit-details-marker { display: none; }
+.flow-step summary::after { content: "+"; position: absolute; top: -2px; right: 0; width: 20px; height: 20px; line-height: 18px; text-align: center; font-family: var(--mono-font); font-weight: 700; font-size: 16px; border: 1px solid var(--ink); border-radius: 2px; background: var(--card); }
+.flow-step details[open] summary::after { content: "\2212"; background: var(--ink); color: #fff; }
+.flow-step summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+.flow-more { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.flow-more .flow-proof { margin-top: 0; justify-self: start; }

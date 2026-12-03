@@ -1,4 +1,5 @@
 import Link from "next/link";
+import EraseRotator from "./components/EraseRotator";
 
 // Landing page for paralegal and litigation-support teams.
 // Every claim here must match what the demo at /demo actually does.
@@ -41,6 +42,21 @@ const FLOW = [
   },
 ];
 
+const HERO_PHRASES = [
+  "IP auditing, made easy.",
+  "Legal disputes, settled faster.",
+  "One dated document ends the argument.",
+  "Evidence ready for court.",
+];
+
+// Only pages we verified live (docs/VERIFIED_DEMO_CASES.md).
+const CTA_PHRASES = [
+  "Notion's pricing page, as it was in 2024",
+  "OpenAI's terms of use, as they were in 2023",
+  "Adobe's terms of use, as they were in 2024",
+  "OpenAI's usage policies, as they were in 2023",
+];
+
 const WHEN = [
   ["Contract dispute", "The counterparty says their terms always allowed it. The archived page says otherwise."],
   ["Refund or chargeback claim", "The refund policy on checkout day was 30 days. Today it says 14."],
@@ -55,14 +71,11 @@ export default function Landing() {
       <div className="hero land-hero">
         <p className="eyebrow">For paralegal and litigation-support teams</p>
         <h1>
-          They changed the terms.
-          <br />
-          <em>Prove what they said</em> the day you signed.
+          <span className="h1-fixed">They changed the terms.</span>
+          <EraseRotator phrases={HERO_PHRASES} className="h1-rot" />
         </h1>
         <p className="lede">
-          AsItWas pulls a dated copy of a web page from Keenable&apos;s archive, compares it with today&apos;s page clause by
-          clause, and seals the result with a CREEM license key so anyone can check the dossier was not edited after sealing.
-          About a minute, not an afternoon.
+          A dated copy from Keenable&apos;s archive, compared with today and sealed by CREEM. About a minute.
         </p>
         <div className="buy">
           <Link className="primary" href="/demo">
@@ -104,66 +117,20 @@ export default function Landing() {
         <ol className="flow" aria-label="How a dossier is made">
           {FLOW.map((s) => (
             <li key={s.n} className={`flow-step who-${s.who === "CREEM" ? "creem" : s.who.startsWith("Keenable") ? "keenable" : "other"}`}>
-              <span className="flow-n">{s.n}</span>
-              <span className="flow-who">{s.who}</span>
-              <strong>{s.title}</strong>
-              <p>{s.body}</p>
-              <span className="flow-proof">{s.proof}</span>
+              <details>
+                <summary>
+                  <span className="flow-n">{s.n}</span>
+                  <span className="flow-who">{s.who}</span>
+                  <strong>{s.title}</strong>
+                </summary>
+                <div className="flow-more">
+                  <p>{s.body}</p>
+                  <span className="flow-proof">{s.proof}</span>
+                </div>
+              </details>
             </li>
           ))}
         </ol>
-      </section>
-
-      <section className="card">
-        <h2>Today, without it</h2>
-        <div className="vs">
-          <div>
-            <p className="label">The usual way</p>
-            <ul>
-              <li>Screenshots nobody can verify: the other side calls them edited.</li>
-              <li>An archive link with no comparison: someone reads two long pages side by side.</li>
-              <li>Hours of billable time for one clause.</li>
-            </ul>
-          </div>
-          <div>
-            <p className="label">With AsItWas</p>
-            <ul>
-              <li>A dated copy from a named archive, with request ids.</li>
-              <li>Only the clauses that changed, each quote checked against the source.</li>
-              <li>A seal anyone can verify in seconds, by link or QR.</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section className="card">
-        <h2>When you need it</h2>
-        <div className="when">
-          {WHEN.map(([t, d]) => (
-            <div key={t}>
-              <strong>{t}</strong>
-              <p>{d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="card limits">
-        <h2>What the seal proves, and what it does not</h2>
-        <ul>
-          <li>
-            <strong>It proves</strong> the dossier has not changed since it was sealed, and when it was sealed, on a
-            record kept by CREEM.
-          </li>
-          <li>
-            <strong>It does not prove</strong> the archived page is authentic: that rests on Keenable&apos;s capture,
-            which the dossier names with its request ids.
-          </li>
-          <li>
-            It is ordinary electronic evidence, weighed like any other. A qualified timestamp (eIDAS, RFC 3161) is on
-            our roadmap. This is not legal advice.
-          </li>
-        </ul>
       </section>
 
       <section id="pricing" className="pricing">
@@ -212,9 +179,63 @@ export default function Landing() {
         <p className="muted">Prices before VAT. CREEM, the seller of record, adds VAT where due and issues the invoice. Test mode in this demo.</p>
       </section>
 
+      <section className="card">
+        <h2>Today, without it</h2>
+        <div className="vs">
+          <div>
+            <p className="label">The usual way</p>
+            <ul>
+              <li>Screenshots nobody can verify: the other side calls them edited.</li>
+              <li>An archive link with no comparison: someone reads two long pages side by side.</li>
+              <li>Hours of billable time for one clause.</li>
+            </ul>
+          </div>
+          <div>
+            <p className="label">With AsItWas</p>
+            <ul>
+              <li>A dated copy from a named archive, with request ids.</li>
+              <li>Only the clauses that changed, each quote checked against the source.</li>
+              <li>A seal anyone can verify in seconds, by link or QR.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="card limits">
+        <h2>What the seal proves, and what it does not</h2>
+        <ul>
+          <li>
+            <strong>It proves</strong> the dossier has not changed since it was sealed, and when it was sealed, on a
+            record kept by CREEM.
+          </li>
+          <li>
+            <strong>It does not prove</strong> the archived page is authentic: that rests on Keenable&apos;s capture,
+            which the dossier names with its request ids.
+          </li>
+          <li>
+            It is ordinary electronic evidence, weighed like any other. A qualified timestamp (eIDAS, RFC 3161) is on
+            our roadmap. This is not legal advice.
+          </li>
+        </ul>
+      </section>
+
+      <section className="card">
+        <h2>When you need it</h2>
+        <div className="when">
+          {WHEN.map(([t, d]) => (
+            <div key={t}>
+              <strong>{t}</strong>
+              <p>{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section className="cta">
         <h2>See it on a real page</h2>
-        <p className="lede">Notion&apos;s pricing page, as it was in 2024, against today. One click.</p>
+        <p className="lede">
+          <EraseRotator phrases={CTA_PHRASES} suffix=", against today. One click." />
+        </p>
         <Link className="primary" href="/demo">
           Open the live demo
         </Link>
