@@ -67,6 +67,10 @@ function AuditFlow() {
     setAsOf(next);
     if (versions && next) setPicked(closestVersion(versions, `${next}T00:00:00Z`));
   }
+  function pickVersion(v: Version) {
+    setPicked(v);
+    setAsOf(v.acquired_at.slice(0, 10));
+  }
   function reset() {
     window.history.replaceState(null, "", "/demo");
     setVersions(null);
@@ -112,7 +116,8 @@ function AuditFlow() {
       setStep(Math.min(STEPS.length - 1, Math.floor(s / 3.5)));
     }, 200);
     try {
-      const r = await api.audit(versionsUrl, asOfIso, picked.acquired_at);
+      const effectiveAsOf = picked.acquired_at.slice(0, 10) > asOf ? `${picked.acquired_at.slice(0, 10)}T00:00:00Z` : asOfIso;
+      const r = await api.audit(versionsUrl, effectiveAsOf, picked.acquired_at);
       setAuditId(r.audit_id);
       setPreview(r.preview);
       setPreviewMeta({ acquired_at: r.acquired_at, keenable_cost_usd: r.keenable_cost_usd, clauses_total: r.clauses_total, seconds: (Date.now() - t0) / 1000 });
@@ -181,6 +186,11 @@ function AuditFlow() {
     }
     return [...by.entries()];
   }, [versions]);
+
+  const earliest = useMemo(
+    () => (versions?.length ? versions.reduce((a, b) => (Date.parse(b.acquired_at) < Date.parse(a.acquired_at) ? b : a)) : null),
+    [versions],
+  );
 
   const bundle = audit?.bundle ?? null;
   const price = plan === "pack5" ? 99 / 5 : 29;
@@ -254,7 +264,7 @@ function AuditFlow() {
                           aria-label={`Saved copy of ${fmtDate(v.acquired_at)}`}
                           aria-pressed={picked?.acquired_at === v.acquired_at}
                           className={`tick ${picked?.acquired_at === v.acquired_at ? "on" : ""}`}
-                          onClick={() => setPicked(v)}
+                          onClick={() => pickVersion(v)}
                         />
                       ))}
                     </div>
@@ -262,10 +272,19 @@ function AuditFlow() {
                 ))}
               </div>
               <div className="row">
-                <p>
-                  Saved copy: <strong>{picked ? fmtDate(picked.acquired_at) : "none"}</strong>
-                  <span className="muted"> (closest to {fmtDate(asOfIso)}; click another mark to change)</span>
-                </p>
+                {picked ? (
+                  <p>
+                    Saved copy: <strong>{fmtDate(picked.acquired_at)}</strong>
+                    <span className="muted"> (closest to {fmtDate(asOfIso)}; click another mark to change)</span>
+                  </p>
+                ) : earliest ? (
+                  <p>
+                    No saved copy on or before {fmtDate(asOfIso)}. The first one is <strong>{fmtDate(earliest.acquired_at)}</strong>.
+                    <span className="muted"> Click a mark on the timeline to compare from that date.</span>
+                  </p>
+                ) : (
+                  <p>Saved copy: <strong>none</strong></p>
+                )}
                 <button className="primary" onClick={runAudit} disabled={!picked || phase === "auditing"}>
                   Compare with today
                 </button>
