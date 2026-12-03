@@ -266,3 +266,22 @@ test("verify works from the seal id alone: public links and QR codes never carry
   const st = await (await h.status(new Request("http://x/api/payments/status?audit_id=aud_q"))).json();
   assert.equal(JSON.stringify(st).includes("PACK-SECRET"), false);
 });
+
+test("seal never returns the full key to a caller who only knows the audit id", async () => {
+  const { h, licenses, store } = setup();
+  licenses.set("KEY-LEAK", { limit: 1, instances: [] });
+  store.bundles.set("aud_l", BUNDLE);
+  const raw = completedEvent("evt_l", "aud_l", "KEY-LEAK");
+  await h.webhook(post("/api/webhooks/creem", raw, { "creem-signature": signBody(raw, SECRET) }));
+  const first = await (await h.seal(post("/api/seal", { audit_id: "aud_l" }))).json();
+  const again = await (await h.seal(post("/api/seal", { audit_id: "aud_l" }))).json();
+  for (const r of [first, again]) {
+    assert.equal(JSON.stringify(r).includes("KEY-LEAK"), false);
+    assert.deepEqual([r.license_key, r.license_key_hint], [undefined, "…LEAK"]);
+  }
+  const owner = await (await h.seal(post("/api/seal", { audit_id: "aud_l", license_key: "KEY-LEAK" }))).json();
+  assert.equal(owner.license_key, "KEY-LEAK");
+  // the UI builds its verify link from what seal returned: the hint must still verify
+  const v = await (await h.verify(post("/api/verify", { license_key: first.license_key_hint, instance_id: first.instance_id, bundle: BUNDLE }))).json();
+  assert.equal(v.status, "valid");
+});
