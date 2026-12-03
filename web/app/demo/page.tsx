@@ -252,7 +252,7 @@ function AuditFlow() {
     const by = new Map<string, Version[]>();
     for (const v of versions ?? []) {
       const y = v.acquired_at.slice(0, 4);
-      by.set(y, [...(by.get(y) ?? []), v]);
+      by.set(y, [v, ...(by.get(y) ?? [])]); // The API lists newest first; a timeline reads left to right.
     }
     return [...by.entries()];
   }, [versions]);
@@ -345,7 +345,11 @@ function AuditFlow() {
                 {picked ? (
                   <p>
                     Saved copy: <strong>{fmtDate(picked.acquired_at)}</strong>
-                    <span className="muted"> (closest to {fmtDate(asOfIso)}; click another mark to change)</span>
+                    <span className="muted">
+                      {" "}
+                      ({picked.acquired_at.slice(0, 10) === asOf ? "" : `latest copy on or before ${fmtDate(asOfIso)}; `}
+                      click another mark to change)
+                    </span>
                   </p>
                 ) : earliest ? (
                   <p>
