@@ -102,7 +102,7 @@ export class KeenableSession {
   async fetchLive(url: string): Promise<Page> {
     const page = await this.fetchNow(url, "live");
     // `stale` means the live read failed and Keenable returned an older copy: that is not "today".
-    if (page.stale) throw new AgentError(422, "live_read_failed", "The live page could not be read right now");
+    if (page.stale) throw new AgentError(422, "live_page_unreadable", "The live page could not be read right now");
     return readable(page, "live");
   }
 
@@ -114,7 +114,8 @@ export class KeenableSession {
     });
     const page = data.results?.[0];
     if (!page || page.error) {
-      throw new AgentError(422, page?.error?.code ?? "no_content", `The ${which} page could not be read`);
+      const reason = page?.error?.code ?? "no_content";
+      throw new AgentError(422, which === "live" ? "live_page_unreadable" : reason, `The ${which} page could not be read: ${reason}`);
     }
     this.addCost(page.usage?.cost?.amount_decimal);
     return page;

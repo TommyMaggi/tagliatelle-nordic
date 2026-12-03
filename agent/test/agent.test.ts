@@ -111,6 +111,11 @@ test("falls back to the Internet Archive while Time Machine is disabled, and say
   assert.equal(bundle.acquired_at, "2024-05-02T03:04:05Z");
 });
 
+test("a page that cannot be read today gets its own code", async () => {
+  fakeKeenable({ "/v1/fetch": { results: [{ url: "x", error: { code: "target_unreachable" } }] } });
+  await assert.rejects(createAudit(input, explain), { code: "live_page_unreadable", status: 422 });
+});
+
 test("errors carry a code the API can return", async () => {
   fakeKeenable({ "/v1/time-machine/fetch": { results: [{ status: "not_captured" }] } });
   await assert.rejects(createAudit(input, explain), { code: "not_captured", status: 422 });
