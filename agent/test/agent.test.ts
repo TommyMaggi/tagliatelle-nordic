@@ -79,8 +79,9 @@ test("checkClauses drops invented quotes and false removals", () => {
 
 test("createAudit saves the full dossier and getAudit hides it until sealed", async () => {
   const calls = fakeKeenable();
-  const { audit_id, preview } = await createAudit(input, explain);
+  const { audit_id, preview, ...facts } = await createAudit(input, explain);
   assert.equal(preview.length, 1);
+  assert.deepEqual(facts, { acquired_at: input.acquired_at, keenable_cost_usd: "0.012", clauses_total: 1 });
   assert.equal(calls.find((c) => c.path === "/v1/time-machine/fetch")!.body.as_of, input.acquired_at);
 
   const path = join(process.env.DATA_DIR!, "audits", `${audit_id}.json`);

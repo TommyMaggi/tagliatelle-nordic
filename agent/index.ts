@@ -28,7 +28,13 @@ export async function getVersions(q: {
 export async function createAudit(
   q: { url: string; as_of: string; acquired_at: string },
   explain: typeof explainChanges = explainChanges,
-): Promise<{ audit_id: string; preview: Clause[] }> {
+): Promise<{
+  audit_id: string;
+  preview: Clause[];
+  acquired_at: string;
+  keenable_cost_usd: string;
+  clauses_total: number;
+}> {
   const { hostname } = await assertPublicUrl(q.url);
   const audit_id = newId("aud_");
   const keenable = new KeenableSession(audit_id);
@@ -72,7 +78,13 @@ export async function createAudit(
   };
   const preview = clauses.slice(0, 2);
   saveAudit({ audit_id, status: "preview", preview, bundle, license_key: null, instance_id: null, sha256: null });
-  return { audit_id, preview };
+  return {
+    audit_id,
+    preview,
+    acquired_at: bundle.acquired_at,
+    keenable_cost_usd: bundle.keenable_cost_usd,
+    clauses_total: clauses.length,
+  };
 }
 
 /** GET /api/audit/:audit_id, or null if unknown. The full dossier stays on the server until the audit is sealed. */
