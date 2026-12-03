@@ -160,7 +160,7 @@ mark { background: #fde68a; color: inherit; font-weight: 600; border-radius: 3px
 .controls-btn.ok { border-color: #a7f3d0; color: var(--verified); background: var(--verified-tint); }
 .controls-btn.warn { border-color: #fecaca; color: var(--removed); background: var(--removed-tint); }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; background: var(--card); border-left: 1px solid var(--line); padding: 20px; box-shadow: -8px 0 32px rgba(9, 9, 11, 0.12); overflow: auto; z-index: 10; }
-.scrim { position: fixed; inset: 0; background: rgba(9, 9, 11, 0.35); z-index: 9; }
+.scrim { position: fixed; inset: 0; background: rgba(9, 9, 11, 0.45); backdrop-filter: blur(6px); z-index: 9; }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; }
 .drawer-head h2 { margin: 0; font-size: 18px; }
 .drawer-head button { border: 0; background: none; font-size: 22px; color: var(--ink); }
