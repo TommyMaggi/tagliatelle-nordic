@@ -7,7 +7,7 @@ later that it was not changed.
 Built by Team Tagliatelle at the Nordic Express Ground Hack, Helsinki, 3 December 2026. Main track: Keenable × CREEM.
 
 - Demo video: _to be added_
-- Live app: _to be added_
+- Live app: https://box-node-0adf20c0cfe4006a-3000.on.boat.dev
 
 ## An example
 
