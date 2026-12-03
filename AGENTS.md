@@ -22,10 +22,10 @@ Filled in at kickoff. Only edit files inside your owner's folders.
 
 | Area | Owner (GitHub login) | Agents | Folders |
 |---|---|---|---|
-| Lead + stream 4: brief, contracts, integration, demo, pitch | @login1 | Claude Code, Antigravity | `docs/`, `shared/`, root config |
-| Stream 1: Keenable + LLM pipeline | @login2 | Claude Code, Antigravity | `backend/src/keenable/`, `backend/src/llm/` |
-| Stream 2: CREEM + agent commerce | @login3 | Claude Code, Antigravity | `backend/src/creem/`, `agent-demo/` |
-| Stream 3: frontend | @login4 | Claude Code, Antigravity | `frontend/` |
+| Lead + stream 4: brief, contracts, API wiring, buyer agent, demo, pitch | @TommyMaggi (Tommaso) | Claude Code, Antigravity | `docs/`, `shared/`, `web/app/api/`, `buyer-agent/`, root config |
+| Stream 1: Keenable Time Machine + clause diff + bundle | @login2 | Claude Code, Antigravity | `agent/` |
+| Stream 2: Payments + CREEM (checkout, webhook, seal, verify) | @giorgiogiaretta (Giorgio) | Claude Code, Antigravity | `payments/` |
+| Stream 3: frontend and the public `/verify` page | @login4 | Claude Code, Antigravity | `web/` except `web/app/api/` |
 
 - Need a change outside your folders? Ask the owner on the board and wait for them or the lead.
 - Shared files (`AGENTS.md`, `package.json` and the lockfile, `.env.example`, root config) belong to the lead. Ask on the board before you touch them.

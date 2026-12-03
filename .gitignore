@@ -10,3 +10,6 @@ build/
 __pycache__/
 .DS_Store
 *.log
+
+# Audit store (local JSON files)
+data/
