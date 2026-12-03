@@ -32,6 +32,7 @@ export type Bundle = {
   url: string;
   as_of: string;                                               // the date the user asked about
   acquired_at: string;                                         // the snapshot actually used
+  past_source: "keenable_time_machine" | "internet_archive";  // fallback while Time Machine returns 403
   keenable_session_id: string;                                 // shared by every Keenable call of this audit
   keenable_request_ids: string[];                              // X-Request-Id headers, when present
   past_text: string;
@@ -69,6 +70,7 @@ export type Audit = {
 | `POST /api/agent/buy-audit` | `{ url, as_of, acquired_at, license_key }` | `{ audit: Audit }` (sealed), or `402 { error: "no_activations_left", checkout_url }` | wiring (Nicola), calls `agent/` then `payments/` |
 
 Rules behind the routes:
+- Past text source: Keenable Time Machine first. While it returns 403, `agent/` reads the Internet Archive copy through Keenable `/v1/fetch` (timeline from the Archive index) behind the same functions, and sets `past_source`. The demo uses only pages tested on that path.
 - Every Keenable timestamp is RFC 3339 with a zone. The UI offers only dates returned by `/api/versions`, and `agent/` passes that exact `acquired_at` as `as_of` to Time Machine `fetch`.
 - Plans: `single` ($29) is a CREEM license key with 1 activation; `pack5` ($99) is one license key with 5 activations. Each sealed dossier uses one activation, so the pack needs no separate credits system, and a buyer agent spends its pack key directly.
 - Seal: `payments/` calls CREEM `/v1/licenses/activate` with `instance_name` = the bundle's SHA-256 and returns the `instance_id`.
