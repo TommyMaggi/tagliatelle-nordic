@@ -36,5 +36,12 @@ built but kept out of the main demo path, or planned. We touch it only when the 
 ### Monitoring
 - Watch a page every month (`/versions` is free) and alert the buyer when a clause changes, sold as a CREEM subscription.
 
+### Stronger evidence: qualified timestamp
+- Today the seal proves that the dossier has not changed since it was sealed, with CREEM's activation time. It does
+  not prove that the archived page itself is true: that rests on Keenable's capture (`acquired_at`, request ids).
+- Next: add an RFC 3161 timestamp of the same SHA-256 from a qualified trust service provider. Under eIDAS a
+  qualified electronic timestamp carries a presumption of accurate date and integrity in EU courts; ours today is
+  ordinary electronic evidence, admissible but weighed by the judge.
+
 ### Evidence export
 - A PDF of the dossier with the seal, the Keenable request ids and the verify link, for a court bundle or a data room.
