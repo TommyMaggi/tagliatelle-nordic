@@ -1,4 +1,5 @@
 import { REPO } from "../lib/flags";
+import { Icon, type IconName } from "./Icons";
 
 // Building blocks for the "Under the hood" pages: each use of a sponsor is a card with the API it calls,
 // where the code is, and the evidence that it ran.
@@ -11,7 +12,24 @@ export type Use = {
   code: { label: string; path: string }[];
   proof: string;
   tag?: "demo" | "built" | "proposal";
+  icon?: IconName;
 };
+
+/** Ideas not built yet: one line each, no card. */
+export function NextList({ title, items }: { title: string; items: { title: string; line: string }[] }) {
+  return (
+    <section className="next-list">
+      <h2 className="section-title">{title}</h2>
+      <ul>
+        {items.map((n) => (
+          <li key={n.title}>
+            <strong>{n.title}</strong> <span>{n.line}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 const TAG = { demo: "In the live demo", built: "Built, outside the demo path", proposal: "Proposal, not built" };
 
@@ -49,13 +67,22 @@ export function UseCard({ u }: { u: Use }) {
   );
   return (
     <article className={`use-card tag-${u.tag ?? "demo"}`}>
-      <span className="use-tag">{TAG[u.tag ?? "demo"]}</span>
-      <h3>{u.title}</h3>
+      <div className="use-head">
+        {u.icon && (
+          <span className="use-icon">
+            <Icon name={u.icon} />
+          </span>
+        )}
+        <div>
+          <span className="use-tag">{TAG[u.tag ?? "demo"]}</span>
+          <h3>{u.title}</h3>
+        </div>
+      </div>
       {u.short ? (
         <>
           <p className="use-short">{u.short}</p>
           <details className="use-details">
-            <summary>How it works and the proof</summary>
+            <summary>Details</summary>
             <div className="use-more">{more}</div>
           </details>
         </>
