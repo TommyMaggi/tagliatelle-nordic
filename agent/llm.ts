@@ -1,5 +1,5 @@
 // Model half of the diff: groups the changed passages into clauses and explains their impact.
-// LLM_PROVIDER=verda tries Verda Inference first and falls back to Claude; LLM_PROVIDER=claude skips Verda.
+// Claude is the default. LLM_PROVIDER=verda tries Verda Inference first and falls back to Claude.
 import Anthropic from "@anthropic-ai/sdk";
 import type { Bundle } from "../shared/types.ts";
 import type { RawClause } from "./diff.ts";
@@ -113,7 +113,7 @@ async function viaClaude(i: DiffInput): Promise<DiffOutput> {
 }
 
 export async function explainChanges(input: DiffInput): Promise<DiffOutput> {
-  if (process.env.LLM_PROVIDER !== "claude" && process.env.VERDA_INFERENCE_API_KEY) {
+  if (process.env.LLM_PROVIDER === "verda" && process.env.VERDA_INFERENCE_API_KEY) {
     try {
       return await viaVerda(input);
     } catch (e) {
