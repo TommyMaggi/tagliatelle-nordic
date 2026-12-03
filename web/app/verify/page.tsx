@@ -54,7 +54,7 @@ function Verify() {
         // Change one word of the past text: the fingerprint must no longer match the sealed one.
         bundle = { ...bundle, past_text: bundle.past_text.replace(/\b(\w{4,})\b/, "$1X") };
       }
-      setResult(await api.verify(key.trim(), instance.trim(), bundle));
+      setResult(await api.verify(instance.trim(), bundle, key.trim() || undefined));
     } catch (e) {
       setError(explain(e));
     } finally {
@@ -63,7 +63,7 @@ function Verify() {
   }
 
   const green = result?.valid === true;
-  const empty = !key && !instance;
+  const empty = !instance;
 
   return (
     <div className="page narrow">
@@ -72,7 +72,7 @@ function Verify() {
           Verify a <em>seal</em>
         </h1>
         <p className="lede">
-          Every AsOfAudit dossier carries a license key and a seal id. We ask CREEM whether the key is real and active,
+          Every AsOfAudit dossier carries a seal id. We ask CREEM whether the license key behind it is real and active,
           and check that the dossier still has the fingerprint it was sealed with. Anyone can do this, no account needed.
         </p>
       </section>
@@ -80,24 +80,24 @@ function Verify() {
       <section className="card form">
         {empty && (
           <p className="muted">
-            Open this page from the <strong>Check this seal</strong> button of a sealed dossier, or paste the two values
+            Open this page from the <strong>Check this seal</strong> button of a sealed dossier, or paste the seal id
             printed on it. No dossier yet? <Link href="/">Audit a page</Link>.
           </p>
         )}
         <label>
-          License key
-          <input value={key} onChange={(e) => setKey(e.target.value)} spellCheck={false} placeholder="XXXXX-XXXXX-…" />
-        </label>
-        <label>
           Seal id
           <input value={instance} onChange={(e) => setInstance(e.target.value)} spellCheck={false} placeholder="lki_…" />
         </label>
+        <label>
+          License key (optional)
+          <input value={key} onChange={(e) => setKey(e.target.value)} spellCheck={false} placeholder="Not needed: we find it from the seal" />
+        </label>
         <div className="buy">
-          <button className="primary" disabled={!key.trim() || !instance.trim() || busy} onClick={() => check(false)}>
+          <button className="primary" disabled={!instance.trim() || busy} onClick={() => check(false)}>
             {busy ? "Checking…" : "Verify"}
           </button>
           {audit?.bundle && (
-            <button className="ghost" disabled={!key.trim() || !instance.trim() || busy} onClick={() => check(true)}>
+            <button className="ghost" disabled={!instance.trim() || busy} onClick={() => check(true)}>
               Try a tampered copy
             </button>
           )}

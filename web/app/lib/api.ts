@@ -46,7 +46,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ audit_id }) },
     ),
   getAudit: (audit_id: string) => call<{ audit: Audit }>(`/api/audit/${encodeURIComponent(audit_id)}`),
-  verify: (license_key: string, instance_id: string, bundle?: unknown) =>
+  verify: (instance_id: string, bundle?: unknown, license_key?: string) =>
     call<{
       status: "valid" | "tampered" | "unknown_key" | "revoked" | "not_sealed" | string;
       valid: boolean;
@@ -55,7 +55,10 @@ export const api = {
       bundle_hash: string | null;
       hash_match: boolean | null;
       sealed_at: string | null;
-    }>("/api/verify", { method: "POST", body: JSON.stringify({ license_key, instance_id, bundle }) }),
+    }>("/api/verify", {
+      method: "POST",
+      body: JSON.stringify({ instance_id, bundle, ...(license_key ? { license_key } : {}) }),
+    }),
   posture: () =>
     call<{
       controls: { id: string; name: string; mapping: string; active: boolean }[];

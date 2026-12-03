@@ -185,7 +185,8 @@ function AuditFlow() {
   const price = plan === "pack5" ? 99 / 5 : 29;
   const econ = bundle ? unitEconomics(Number(bundle.keenable_cost_usd) || 0, 0, price) : null;
   const verifyHref =
-    seal && `/verify?license_key=${encodeURIComponent(seal.license_key)}&instance_id=${encodeURIComponent(seal.instance_id)}&audit_id=${encodeURIComponent(auditId ?? "")}`;
+    // The link carries only the seal id: a license key in a URL would let anyone spend a pack's remaining seals.
+    seal && `/verify?instance_id=${encodeURIComponent(seal.instance_id)}&audit_id=${encodeURIComponent(auditId ?? "")}`;
 
   return (
     <div className="page">
@@ -382,9 +383,17 @@ function AuditFlow() {
             <dd>
               <code>{seal.hash}</code>
             </dd>
+            <dt>Seal id</dt>
+            <dd>
+              <code>{seal.instance_id}</code>
+            </dd>
             <dt>License key</dt>
             <dd>
-              <code>{seal.license_key}</code>
+              <code>••••{seal.license_key.slice(-4)}</code>{" "}
+              <button className="link" onClick={() => navigator.clipboard.writeText(seal.license_key)}>
+                Copy key
+              </button>
+              <span className="muted"> Keep it private: with a pack, it buys the remaining seals.</span>
             </dd>
             <dt>Archive session</dt>
             <dd>
