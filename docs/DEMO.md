@@ -5,4 +5,9 @@
 3. Agent moment (15 s): `buyer-agent` buys a dossier with a pack key and validates it, no human.
 4. Numbers (10 s): Keenable cost of this audit (from `usage.total.amount_decimal`), price $29, CREEM fee 3.9% + $0.40, margin.
 
-Pre-tested fallback domains: <fill at T+30>. Backup: recorded video at <link>.
+Pre-tested pages (Keenable Time Machine, versions from 2024-01, collapse month, checked 11:13):
+- Main: `https://stripe.com/pricing` (21 monthly snapshots), date 2024-06-01 -> snapshot 2024-05-23, 11 clauses, Keenable $0.012, about 18 s.
+- Second: `https://vercel.com/pricing` (22).
+- Terms page: `https://stripe.com/legal/ssa` (17).
+- If a judge names another page: it works if `/versions` returns snapshots; avoid zoom.us and slack.com (4-5 snapshots).
+- The UI shows the bundle's `acquired_at` (the snapshot actually used), which can differ from the date picked. Backup: recorded video at <link>.
