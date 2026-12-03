@@ -50,6 +50,10 @@ creem listen --forward-to http://localhost:4242/api/webhooks/creem   # test webh
 
 Test card: `4111 1111 1111 1111`, any future date, any CVC.
 
+One-shot end-to-end check (no webhook tunnel): `payments/smoke-creem.ts` creates the products, opens a $29
+checkout, waits for you to pay, then seals and verifies a sample bundle on CREEM. Run it with the same
+`--env-file-if-exists` flag as above; the exact command is at the top of the file.
+
 ## Open questions for CREEM staff
 
 - Are License Keys issued for Test Mode checkouts, and do they arrive in `checkout.completed`?
