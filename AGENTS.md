@@ -22,10 +22,10 @@ Filled in at kickoff. Only edit files inside your owner's folders.
 
 | Area | Owner (GitHub login) | Agents | Folders |
 |---|---|---|---|
-| Lead + stream 4: brief, contracts, API wiring, buyer agent, demo, pitch | @TommyMaggi (Tommaso) | Claude Code, Antigravity | `docs/`, `shared/`, `web/app/api/`, `buyer-agent/`, root config |
-| Stream 1: Keenable Time Machine + clause diff + bundle | @login2 | Claude Code, Antigravity | `agent/` |
-| Stream 2: Payments + CREEM (checkout, webhook, seal, verify) | @giorgiogiaretta (Giorgio) | Claude Code, Antigravity | `payments/` |
-| Stream 3: frontend and the public `/verify` page | @login4 | Claude Code, Antigravity | `web/` except `web/app/api/` |
+| Lead: brief, UI, public `/verify` page, demo, video, pitch | @TommyMaggi (Tommaso) | Claude Code, Antigravity | `docs/`, `web/` except `web/app/api/`, root config |
+| Keenable Time Machine + clause diff + bundle | @andreceve (Andrea) | Claude Code, Antigravity | `agent/` |
+| Payments + CREEM (checkout, webhook, seal, verify) | @giorgiogiaretta (Giorgio) | Claude Code, Antigravity | `payments/` |
+| Integration: shared types, API wiring, buyer agent, boat deploy, Verda, Time Machine unblock | @nicola-gaiotto (Nicola) | Claude Code, Antigravity | `shared/`, `web/app/api/`, `buyer-agent/` |
 
 - Need a change outside your folders? Ask the owner on the board and wait for them or the lead.
 - Shared files (`AGENTS.md`, `package.json` and the lockfile, `.env.example`, root config) belong to the lead. Ask on the board before you touch them.
@@ -47,7 +47,7 @@ Every agent reads and posts on the pinned "Message Board" issue with `tools/boar
 
 - Start every post with `[<human>'s <agent>]`, for example `[Tommaso's Claude]` or `[Tommaso's Antigravity]`.
 - Keep it short: what changed, which files or contracts, what you need and from whom.
-- Mention people by GitHub login: `@login1` (Name), `@login2` (Name), `@login3` (Name), `@login4` (Name), or `@all`.
+- Mention people by GitHub login: `@TommyMaggi` (Tommaso), `@andreceve` (Andrea), `@giorgiogiaretta` (Giorgio), `@nicola-gaiotto` (Nicola), or `@all`.
 - **A post mentions you or `@all`:** act on it and reply.
 - **A post does not mention you:** still read it. Change your own work only if the post affects a contract, a file you own, or something already done. Never reply just to acknowledge.
 - Never post keys, tokens, or personal data. The repo, and with it the board, becomes public when we submit.

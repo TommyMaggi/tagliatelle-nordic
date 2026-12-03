@@ -5,12 +5,12 @@ Every stream builds against these. A change goes through the lead and gets an `@
 ## Stack and folders
 
 - Node 20+, TypeScript everywhere (CREEM's SDK is TypeScript only).
-- One Next.js app in `web/` is the root that runs. Its `web/app/api/**/route.ts` files are thin wiring (lead): each one imports a handler from `agent/` or `payments/` and mounts it.
-- `agent/`: Keenable Time Machine + live fetch, the clause diff (Verda or Claude), the dossier bundle. Stream 1. Exports plain async functions.
-- `payments/`: CREEM products, checkout, webhook, seal, verify. Stream 2 (Giorgio). Exports Web-standard handlers `(Request) => Promise<Response>`, no dependencies.
-- `web/` (except `web/app/api/`): the UI and the public `/verify` page. Stream 3.
-- `buyer-agent/`: the script that buys and verifies a dossier with no human. Lead.
-- `shared/types.ts`: the types below, imported by all. Lead.
+- One Next.js app in `web/` is the root that runs. Its `web/app/api/**/route.ts` files are thin wiring (Nicola): each one imports a handler from `agent/` or `payments/` and mounts it.
+- `agent/`: Keenable Time Machine + live fetch, the clause diff (Verda or Claude), the dossier bundle. Andrea. Exports plain async functions.
+- `payments/`: CREEM products, checkout, webhook, seal, verify. Giorgio. Exports Web-standard handlers `(Request) => Promise<Response>`, no dependencies.
+- `web/` (except `web/app/api/`): the UI and the public `/verify` page. Tommaso.
+- `buyer-agent/`: the script that buys and verifies a dossier with no human. Nicola.
+- `shared/types.ts`: the types below, imported by all. Nicola writes it first.
 - Storage: one JSON file per audit in `data/audits/<audit_id>.json` (gitignored). Deploy: the app runs on a boat sandbox with `boat host <id> 3000 --public`, which gives the stable public URL CREEM's webhook needs.
 
 ## Shared types (`shared/types.ts`)
@@ -66,7 +66,7 @@ export type Audit = {
 | `POST /api/seal` | `{ audit_id, license_key, bundle: Bundle }` | `{ instance_id, hash }` | `payments/` |
 | `GET /api/audit/:audit_id` | none | `{ audit: Audit }`, `bundle` filled once sealed | `agent/` |
 | `POST /api/verify` | `{ license_key, instance_id, bundle? }` | `{ valid, hash_match, status }` | `payments/` |
-| `POST /api/agent/buy-audit` | `{ url, as_of, acquired_at, license_key }` | `{ audit: Audit }` (sealed), or `402 { error: "no_activations_left", checkout_url }` | wiring (lead), calls `agent/` then `payments/` |
+| `POST /api/agent/buy-audit` | `{ url, as_of, acquired_at, license_key }` | `{ audit: Audit }` (sealed), or `402 { error: "no_activations_left", checkout_url }` | wiring (Nicola), calls `agent/` then `payments/` |
 
 Rules behind the routes:
 - Every Keenable timestamp is RFC 3339 with a zone. The UI offers only dates returned by `/api/versions`, and `agent/` passes that exact `acquired_at` as `as_of` to Time Machine `fetch`.
