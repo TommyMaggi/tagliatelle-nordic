@@ -1,0 +1,176 @@
+// Framework-agnostic HTTP handlers (Web Request -> Response). Mount them in Next.js route handlers or in dev-server.ts.
+//   POST /api/checkout        {audit_id, url, as_of, plan}            -> {checkout_id, checkout_url}
+//   POST /api/webhooks/creem  raw body + creem-signature              -> 200 (records paid audit + license key)
+//   GET  /api/payments/status?audit_id=...                            -> {paid, plan, license_key?, sealed?}
+//   POST /api/seal            {audit_id, license_key}                 -> {instance_id, hash, license_key}
+//                             seals the bundle stored server-side in data/audits/<audit_id>.json (a bundle in the
+//                             request is ignored); 409 bundle_not_ready, 402 not_paid | no_activations_left,
+//                             403 if the key belongs to another paid audit
+//   POST /api/verify          {license_key, instance_id, bundle?}     -> VerifyResult
+import { CreemError, type CreemClient } from "./creem.ts";
+import { isPlan, PLANS } from "./products.ts";
+import { sealDossier, verifyDossier } from "./seal.ts";
+import type { PaymentsStore } from "./store.ts";
+import { parseEvent, readCheckoutCompleted, verifySignature } from "./webhook.ts";
+
+export interface PaymentsDeps {
+  creem: CreemClient;
+  store: PaymentsStore;
+  webhookSecret: string;
+  productIds: Record<"single" | "pack5", string>; // CREEM product ids (from setup-products)
+  appUrl: string; // where the browser returns after paying
+  log?: (msg: string, extra?: Record<string, unknown>) => void;
+}
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const AUDIT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+async function readJson(req: Request): Promise<any> {
+  try {
+    return await req.json();
+  } catch {
+    return undefined;
+  }
+}
+
+function creemFailure(e: unknown, log: PaymentsDeps["log"]) {
+  if (e instanceof CreemError) {
+    log?.("creem error", { status: e.status });
+    return json(502, { error: "creem_error", status: e.status });
+  }
+  throw e;
+}
+
+export function createPaymentsHandlers(deps: PaymentsDeps) {
+  const log = deps.log ?? (() => {});
+
+  async function checkout(req: Request): Promise<Response> {
+    const b = await readJson(req);
+    if (!b || !AUDIT_ID.test(String(b.audit_id ?? ""))) return json(400, { error: "audit_id required" });
+    const plan = b.plan ?? "single";
+    if (!isPlan(plan)) return json(400, { error: "plan must be single or pack5" });
+    const metadata: Record<string, string> = { audit_id: b.audit_id, plan };
+    if (typeof b.url === "string") metadata.url = b.url.slice(0, 500);
+    if (typeof b.as_of === "string") metadata.as_of = b.as_of.slice(0, 40);
+    try {
+      const co = await deps.creem.createCheckout({
+        product_id: deps.productIds[plan],
+        request_id: b.audit_id,
+        success_url: `${deps.appUrl.replace(/\/+$/, "")}/?audit_id=${encodeURIComponent(b.audit_id)}&paid=1`,
+        metadata,
+      });
+      return json(200, { checkout_id: co.id, checkout_url: co.checkout_url });
+    } catch (e) {
+      return creemFailure(e, log);
+    }
+  }
+
+  async function webhook(req: Request): Promise<Response> {
+    const raw = await req.text();
+    if (!verifySignature(raw, req.headers.get("creem-signature"), deps.webhookSecret)) {
+      return json(401, { error: "bad signature" });
+    }
+    let ev;
+    try {
+      ev = parseEvent(raw);
+    } catch {
+      return json(400, { error: "bad payload" });
+    }
+    if (!(await deps.store.markEventProcessed(ev.id))) return json(200, { ok: true, duplicate: true });
+    if (ev.eventType !== "checkout.completed") return json(200, { ok: true, ignored: ev.eventType });
+
+    const c = readCheckoutCompleted(ev);
+    const auditId = String(c.metadata.audit_id ?? c.requestId ?? "");
+    const plan = isPlan(c.metadata.plan) ? c.metadata.plan : "single";
+    const key = c.licenseKeys[0]?.key;
+    if (!auditId || !key) {
+      log("checkout.completed without audit_id or license key", { checkout: c.checkoutId });
+      return json(200, { ok: true, warning: "missing audit_id or license key" });
+    }
+    await deps.store.savePaidAudit({
+      auditId,
+      plan,
+      checkoutId: c.checkoutId,
+      licenseKey: key,
+      paidAt: new Date().toISOString(),
+    });
+    log("audit paid", { auditId, plan, checkout: c.checkoutId });
+    return json(200, { ok: true });
+  }
+
+  async function status(req: Request): Promise<Response> {
+    const auditId = new URL(req.url).searchParams.get("audit_id") ?? "";
+    if (!AUDIT_ID.test(auditId)) return json(400, { error: "audit_id required" });
+    const a = await deps.store.getPaidAudit(auditId);
+    if (!a) return json(200, { paid: false });
+    return json(200, { paid: true, plan: a.plan, license_key: a.licenseKey, sealed: a.sealed ?? null });
+  }
+
+  async function seal(req: Request): Promise<Response> {
+    const b = await readJson(req);
+    if (!b || !AUDIT_ID.test(String(b.audit_id ?? ""))) return json(400, { error: "audit_id required" });
+    // The sealed bundle is ALWAYS the one the server built and stored (agent/ writes it), never one sent by the
+    // caller: otherwise anyone with a valid key could seal invented text and /verify would show it green.
+    const bundle = await deps.store.getBundle(b.audit_id);
+    if (bundle === undefined || bundle === null) return json(409, { error: "bundle_not_ready" });
+    const givenKey = typeof b.license_key === "string" && b.license_key.length <= 200 ? b.license_key : undefined;
+    let a = await deps.store.getPaidAudit(b.audit_id);
+    if (a && givenKey && givenKey !== a.licenseKey) return json(403, { error: "license_key does not belong to this audit" });
+    if (a?.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, license_key: a.licenseKey, already: true });
+    if (!a && givenKey) {
+      // A key bought earlier (a pack, or a buyer agent's pack) seals a new audit: CREEM itself enforces the activation limit.
+      const owner = await deps.store.findByLicenseKey(givenKey);
+      a = {
+        auditId: b.audit_id,
+        plan: owner?.plan ?? "pack5",
+        checkoutId: owner?.checkoutId ?? "",
+        licenseKey: givenKey,
+        paidAt: owner?.paidAt ?? new Date().toISOString(),
+      };
+    }
+    if (!a) return json(402, { error: "not_paid" });
+    try {
+      const s = await sealDossier(deps.creem, a.licenseKey, bundle);
+      a.sealed = { instanceId: s.instanceId, hash: s.hash, sealedAt: new Date().toISOString() };
+      await deps.store.savePaidAudit(a);
+      return json(200, {
+        instance_id: s.instanceId,
+        hash: s.hash,
+        license_key: a.licenseKey,
+        seals_used: s.activation,
+        seals_total: s.activationLimit ?? PLANS[a.plan].seals,
+      });
+    } catch (e) {
+      if (e instanceof CreemError && e.status === 403) return json(402, { error: "no_activations_left" });
+      if (e instanceof CreemError && e.status === 404) return json(403, { error: "unknown_license_key" });
+      return creemFailure(e, log);
+    }
+  }
+
+  async function verify(req: Request): Promise<Response> {
+    const b = await readJson(req);
+    const key = String(b?.license_key ?? "");
+    const inst = String(b?.instance_id ?? "");
+    if (!key || key.length > 200 || !inst || inst.length > 200) return json(400, { error: "license_key and instance_id required" });
+    try {
+      const r = await verifyDossier(deps.creem, key, inst, b.bundle);
+      return json(200, {
+        status: r.status, // valid | tampered | unknown_key | revoked | not_sealed
+        valid: r.valid,
+        hash_match: r.hashMatch ?? null,
+        sealed_hash: r.sealedHash ?? null,
+        bundle_hash: r.bundleHash ?? null,
+        license_status: r.licenseStatus ?? null,
+        sealed_at: r.sealedAt ?? null,
+      });
+    } catch (e) {
+      return creemFailure(e, log);
+    }
+  }
+
+  return { checkout, webhook, status, seal, verify };
+}
+
+export type PaymentsHandlers = ReturnType<typeof createPaymentsHandlers>;

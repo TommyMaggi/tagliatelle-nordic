@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { checkClauses, comparePassages } from "../diff.ts";
+import { assertPublicUrl, createAudit, getAudit, getVersions } from "../index.ts";
+
+const PAST = "# Refunds\nYou can ask for a refund within 30 days. Support is free.\nFee: 2.9% per sale.";
+const LIVE = "## Refunds\n\nAll sales are final. Support is **free**.\n\nFee: 3.4% per sale.\n\nWe may train AI on your data.";
+
+process.env.KEENABLE_API_KEY = "test";
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "asof-"));
+
+function fakeKeenable(overrides: Record<string, unknown> = {}) {
+  const calls: { path: string; body: any }[] = [];
+  const tm = (amount: string) => ({ total: { amount_decimal: amount } });
+  const answers: Record<string, unknown> = {
+    "/v1/time-machine/versions": { versions: [{ acquired_at: "2024-05-01T00:00:00Z" }], usage: tm("0") },
+    "/v1/time-machine/fetch": {
+      results: [{ status: "ok", acquired_at: "2024-05-01T00:00:00Z", title: "Terms", content: PAST }],
+      usage: tm("0.004"),
+    },
+    "/v1/fetch": { results: [{ title: "Terms", content: LIVE, stale: false, usage: { cost: { amount_decimal: "0.004" } } }] },
+    "/v1/time-machine/search": { results: [{ title: "News", url: "https://example.com/news" }], usage: tm("0.004") },
+    ...overrides,
+  };
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, body: JSON.parse(String(init.body)) });
+    const answer = answers[path] as any;
+    return Response.json(answer, { status: answer?.code ? 403 : 200, headers: { "x-request-id": `req-${calls.length}` } });
+  }) as typeof fetch;
+  return calls;
+}
+
+const REFUND = {
+  topic: "Refunds",
+  before: "You can ask for a refund within 30 days.",
+  after: "All sales are final.",
+  severity: "critical" as const,
+  impact: "No refunds.",
+};
+const explain = async () => ({ clauses: [REFUND], llm: { provider: "claude" as const, model: "fake" } });
+const input = { url: "https://www.example.com/terms", as_of: "2024-06-01T00:00:00Z", acquired_at: "2024-05-01T00:00:00Z" };
+
+test("comparePassages ignores formatting and keeps real changes, prices included", () => {
+  const starred = (s: string) => s.split("\n").filter((l) => l.startsWith("* "));
+  const { past, live } = comparePassages(PAST, LIVE);
+  assert.deepEqual(starred(past), ["* You can ask for a refund within 30 days.", "* Fee: 2.9% per sale."]);
+  assert.equal(starred(live).length, 3);
+  assert.deepEqual(comparePassages(PAST, PAST), { past: "", live: "" });
+});
+
+test("a clause that only lost its link text is not reported as removed", () => {
+  const old = "You may opt out of arbitration within 30 days by filling out this form(opens in a new window).";
+  const now = "You may opt out of arbitration within 30 days by filling out [this form](https://example.com/f).";
+  assert.deepEqual(comparePassages(old, now), { past: "", live: "" });
+  const claim = { topic: "Arbitration", before: old, after: null, severity: "critical" as const, impact: "Gone." };
+  assert.equal(checkClauses([claim], old, now).clauses.length, 0);
+  assert.equal(checkClauses([claim], old, now.replace("this form", "our new online form")).clauses.length, 0);
+});
+
+test("checkClauses drops invented quotes and false removals", () => {
+  const base = { topic: "t", severity: "minor" as const, impact: "i" };
+  const { clauses, rejected } = checkClauses(
+    [
+      { ...base, before: null, after: "We may train AI on your data." },
+      REFUND,
+      { ...base, before: "Refunds within 90 days.", after: null },
+      { ...base, before: "Support is free.", after: null },
+    ],
+    PAST,
+    LIVE,
+  );
+  assert.deepEqual(clauses.map((c) => c.change), ["changed", "added"]);
+  assert.equal(rejected, 2);
+});
+
+test("createAudit saves the full dossier and getAudit hides it until sealed", async () => {
+  const calls = fakeKeenable();
+  const { audit_id, preview } = await createAudit(input, explain);
+  assert.equal(preview.length, 1);
+  assert.equal(calls.find((c) => c.path === "/v1/time-machine/fetch")!.body.as_of, input.acquired_at);
+
+  const path = join(process.env.DATA_DIR!, "audits", `${audit_id}.json`);
+  const saved = JSON.parse(readFileSync(path, "utf8"));
+  assert.equal(saved.bundle.keenable_cost_usd, "0.012");
+  assert.equal(saved.bundle.keenable_request_ids.length, 3);
+  assert.equal((await getAudit(audit_id))!.bundle, null);
+
+  writeFileSync(path, JSON.stringify({ ...saved, status: "sealed" }));
+  assert.equal((await getAudit(audit_id))!.bundle!.past_text, PAST);
+});
+
+test("falls back to the Internet Archive while Time Machine is disabled, and says so", async () => {
+  const off = { code: "time_machine_not_enabled" };
+  fakeKeenable({
+    "/v1/time-machine/fetch": off,
+    "/v1/time-machine/search": off,
+    "/v1/search": { results: [] },
+    "/v1/fetch": {
+      results: [{ url: "https://web.archive.org/web/20240502030405/https://www.example.com/terms", content: PAST, usage: {} }],
+    },
+  });
+  const { audit_id } = await createAudit(input, async () => ({ clauses: [], llm: { provider: "claude", model: "fake" } }));
+  const { bundle } = JSON.parse(readFileSync(join(process.env.DATA_DIR!, "audits", `${audit_id}.json`), "utf8"));
+  assert.equal(bundle.past_source, "internet_archive");
+  assert.equal(bundle.acquired_at, "2024-05-02T03:04:05Z");
+});
+
+test("errors carry a code the API can return", async () => {
+  fakeKeenable({ "/v1/time-machine/fetch": { results: [{ status: "not_captured" }] } });
+  await assert.rejects(createAudit(input, explain), { code: "not_captured", status: 422 });
+  await assert.rejects(getVersions({ url: "ftp://x" }), { code: "invalid_url" });
+  assert.equal(await getAudit("../secret"), null);
+  fakeKeenable();
+  const invented = async () => ({ clauses: [{ ...REFUND, before: "Invented." }], llm: { provider: "claude" as const, model: "fake" } });
+  await assert.rejects(createAudit(input, invented), { code: "quotes_not_verified" });
+});
+
+test("private and local URLs are blocked", async () => {
+  for (const url of [
+    "http://localhost",
+    "http://169.254.169.254/latest/meta-data",
+    "http://10.0.0.1",
+    "http://2130706433", // 127.0.0.1 as a number
+    "http://[::1]/",
+    "http://[::ffff:10.0.0.1]/",
+    "http://printer.local",
+    "http://user:pass@example.com",
+  ]) {
+    await assert.rejects(assertPublicUrl(url), { code: "url_not_public", status: 400 }, url);
+  }
+  assert.equal((await assertPublicUrl("https://openai.com/policies/terms-of-use")).hostname, "openai.com");
+});
