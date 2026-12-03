@@ -5,8 +5,8 @@ import type { Plan } from "./store.ts";
 import { isLocalUrl, type ProductInput } from "./creem.ts";
 
 export const PLANS: Record<Plan, { externalId: string; price: number; seals: number; label: string }> = {
-  single: { externalId: "asofaudit-dossier-single", price: 2900, seals: 1, label: "AsOfAudit dossier" },
-  pack5: { externalId: "asofaudit-dossier-pack5", price: 9900, seals: 5, label: "AsOfAudit 5-dossier pack" },
+  single: { externalId: "asofaudit-dossier-single", price: 2900, seals: 1, label: "AsItWas dossier" },
+  pack5: { externalId: "asofaudit-dossier-pack5", price: 9900, seals: 5, label: "AsItWas 5-dossier pack" },
 };
 
 export function productInputs(successUrl?: string): Record<Plan, ProductInput> {
