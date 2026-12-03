@@ -82,10 +82,18 @@ export class AuditFileStore implements PaymentsStore {
   }
 
   async findByLicenseKey(licenseKey: string): Promise<PaidAudit | undefined> {
+    return this.find((a) => a.licenseKey === licenseKey);
+  }
+
+  async findBySealInstance(instanceId: string): Promise<PaidAudit | undefined> {
+    return this.find((a) => a.sealed?.instanceId === instanceId);
+  }
+
+  private find(match: (a: PaidAudit) => boolean): PaidAudit | undefined {
     for (const f of readdirSync(this.paymentsDir)) {
       if (!f.endsWith(".json") || f.startsWith("_")) continue;
       const a = readJson<PaidAudit>(join(this.paymentsDir, f));
-      if (a?.licenseKey === licenseKey) return a;
+      if (a && match(a)) return a;
     }
     return undefined;
   }
