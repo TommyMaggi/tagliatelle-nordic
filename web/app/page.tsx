@@ -44,10 +44,10 @@ const FLOW = [
 ];
 
 const HERO_PHRASES = [
-  "IP auditing, made easy.",
+  "Terms auditing, made easy.",
   "Legal disputes, settled faster.",
   "One dated document ends the argument.",
-  "Evidence ready for court.",
+  "Evidence anyone can check.",
 ];
 
 // Only pages we verified live (docs/VERIFIED_DEMO_CASES.md).
