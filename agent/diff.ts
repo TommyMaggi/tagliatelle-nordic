@@ -19,6 +19,14 @@ export function contains(normalizedText: string, quote: string): boolean {
   return q.trim() !== "" && normalizedText.includes(q);
 }
 
+/**
+ * True when a page was read incompletely. Some reads lose bold words, which can flip a sentence ("is **never**
+ * reviewed" became "is reviewed"); defined terms then show up as empty quotes. Others return only a small part.
+ */
+export function looksDamaged(text: string, pastText = ""): boolean {
+  return (text.match(/“\s*”/g) ?? []).length > 2 || text.length < pastText.length * 0.2;
+}
+
 function passages(text: string): string[] {
   return text
     .split(/\n+/)

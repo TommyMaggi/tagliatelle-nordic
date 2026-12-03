@@ -172,3 +172,13 @@ test("skips LLM when past and live passages have no differences", async () => {
   assert.equal(called, false);
   assert.equal(clauses_total, 0);
 });
+
+test("a page that was read incompletely is refused, not certified", async () => {
+  const live = (content: string) => ({ "/v1/fetch": { results: [{ content, stale: false, usage: {} }] } });
+  const lostBold = "For local files (“”) and cloud files (“”) see “”. Your Local Content is reviewed by us.";
+  const calls = fakeKeenable(live(lostBold));
+  await assert.rejects(createAudit(input, explain), { code: "page_text_incomplete", status: 422 });
+  assert.equal(calls.filter((c) => c.path === "/v1/fetch").length, 4);
+  fakeKeenable(live("Terms"));
+  await assert.rejects(createAudit(input, explain), { code: "page_text_incomplete" });
+});
