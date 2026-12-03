@@ -84,7 +84,19 @@ function AuditFlow() {
     setPhase("idle");
   }
 
-  async function loadVersions() {
+  // The page may have had another address on that date (openai.com/it-IT/ did not exist in 2024): suggest it.
+  const [older, setOlder] = useState<{ url: string; acquired_at: string }[]>([]);
+  useEffect(() => {
+    setOlder([]);
+    if (!versions || picked || !versionsUrl || !asOf) return;
+    let stale = false;
+    api.olderAddresses(versionsUrl, asOf).then((found) => !stale && setOlder(found), () => {});
+    return () => {
+      stale = true;
+    };
+  }, [versions, picked, versionsUrl, asOf]);
+
+  async function loadVersions(target = url) {
     setError(null);
     setVersions(null);
     setPicked(null);
@@ -93,9 +105,9 @@ function AuditFlow() {
     setSeal(null);
     setPhase("versions");
     try {
-      const r = await api.versions(url, "2019-01-01T00:00:00Z");
+      const r = await api.versions(target, "2019-01-01T00:00:00Z");
       setVersions(r.versions);
-      setVersionsUrl(url);
+      setVersionsUrl(target);
       setPicked(closestVersion(r.versions, asOfIso));
       setPhase("idle");
     } catch (e) {
@@ -219,7 +231,7 @@ function AuditFlow() {
               As of
               <input type="date" value={asOf} max={new Date().toISOString().slice(0, 10)} onChange={(e) => changeDate(e.target.value)} />
             </label>
-            <button className="primary" onClick={loadVersions} disabled={phase === "versions" || !url}>
+            <button className="primary" onClick={() => loadVersions()} disabled={phase === "versions" || !url}>
               {phase === "versions" ? "Finding saved copies…" : "Find saved copies"}
             </button>
             <div className="samples">
@@ -288,6 +300,25 @@ function AuditFlow() {
               </div>
             </>
           )}
+          {older.length > 0 && (
+            <div className="older">
+              <p>
+                This site had a copy on or before {fmtDate(asOfIso)} at another address. Check that it is the same document:
+              </p>
+              {older.map((o) => (
+                <button
+                  key={o.url}
+                  className="chip"
+                  onClick={() => {
+                    changeUrl(o.url);
+                    loadVersions(o.url);
+                  }}
+                >
+                  {o.url.replace(/^https?:\/\/(www\.)?/, "")} · {fmtDate(o.acquired_at)}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -307,7 +338,7 @@ function AuditFlow() {
         <section className="card">
           <h2>
             {previewMeta?.clauses_total === 0
-              ? "No differences found"
+              ? "No changes to terms, prices or policies"
               : `Free preview: ${preview.length}${previewMeta?.clauses_total != null ? ` of ${previewMeta.clauses_total}` : ""} changes`}
           </h2>
           {previewMeta?.keenable_cost_usd !== undefined && (() => {
@@ -325,7 +356,7 @@ function AuditFlow() {
           })()}
           {previewMeta?.clauses_total === 0 && (
             <p className="muted">
-              The page says the same today as on {fmtDate(previewMeta.acquired_at ?? asOfIso)} on every point we checked.
+              We compared the version of {fmtDate(previewMeta.acquired_at ?? asOfIso)} with today and found no change that affects a customer. Marketing text and layout are not compared.
             </p>
           )}
           {preview.length > 0 && <Clauses clauses={preview} beforeLabel={fmtDate(previewMeta?.acquired_at ?? picked?.acquired_at ?? asOfIso)} afterLabel="Today" />}
@@ -403,7 +434,7 @@ function AuditFlow() {
               </div>
             </>
           ) : (
-            <h1>No differences found</h1>
+            <h1>No changes to terms, prices or policies</h1>
           )}
         </section>
       )}

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { checkClauses, comparePassages } from "../diff.ts";
 import { assertPublicUrl, createAudit, getAudit, getVersions } from "../index.ts";
+import { withoutLocale } from "../older.ts";
 
 const PAST = "# Refunds\nYou can ask for a refund within 30 days. Support is free.\nFee: 2.9% per sale.";
 const LIVE = "## Refunds\n\nAll sales are final. Support is **free**.\n\nFee: 3.4% per sale.\n\nWe may train AI on your data.";
@@ -209,4 +210,16 @@ test("a saved copy newer than the asked date is refused", async () => {
   await assert.rejects(ask("2024-04-01T00:00:00Z", "2024-04-01T00:00:00Z"), { code: "snapshot_after_as_of" });
   // Later on the asked day is fine.
   await ask("2024-05-01T00:00:00Z", "2024-05-01T08:00:00Z");
+});
+
+test("an address with no copy on the date gets suggestions, never an automatic pick", async () => {
+  assert.equal(withoutLocale("https://openai.com/it-IT/"), "https://openai.com/");
+  assert.equal(withoutLocale("https://x.com/en-us/legal/terms"), "https://x.com/legal/terms");
+  assert.equal(withoutLocale("https://x.com/legal/terms"), undefined);
+
+  fakeKeenable({ "/v1/time-machine/versions": { versions: [] } });
+  const none = await getVersions({ url: "https://example.com/it-IT/", to: "2024-10-01T23:59:59Z" });
+  assert.deepEqual(none, { url: "https://example.com/it-IT/", versions: [], alternatives: [] });
+  // Without `to` nothing extra is looked up.
+  assert.deepEqual(await getVersions({ url: "https://example.com/it-IT/" }), { url: "https://example.com/it-IT/", versions: [] });
 });
