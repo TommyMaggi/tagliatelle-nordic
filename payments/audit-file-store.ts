@@ -3,9 +3,10 @@
 //                                 status ("paid" | "sealed"), license_key, instance_id, sha256.
 //   data/payments/<audit_id>.json payments' own record (plan, checkout id, seal time).
 //   data/payments/_events.json    webhook event ids already processed (CREEM retries).
+//   data/payments/_pending/<audit_id>.json  checkouts opened, so status can ask CREEM if no webhook arrives.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PaidAudit, PaymentsStore } from "./store.ts";
+import type { PaidAudit, PaymentsStore, PendingCheckout } from "./store.ts";
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -23,11 +24,24 @@ function writeJsonAtomic(path: string, value: unknown) {
 export class AuditFileStore implements PaymentsStore {
   auditsDir: string;
   paymentsDir: string;
+  pendingDir: string;
   constructor(dataDir = "data") {
     this.auditsDir = join(dataDir, "audits");
     this.paymentsDir = join(dataDir, "payments");
     mkdirSync(this.auditsDir, { recursive: true });
     mkdirSync(this.paymentsDir, { recursive: true });
+    this.pendingDir = join(this.paymentsDir, "_pending");
+    mkdirSync(this.pendingDir, { recursive: true });
+  }
+
+  async savePendingCheckout(p: PendingCheckout): Promise<void> {
+    if (!SAFE_ID.test(p.auditId)) throw new Error("bad audit id");
+    writeJsonAtomic(join(this.pendingDir, `${p.auditId}.json`), p);
+  }
+
+  async getPendingCheckout(auditId: string): Promise<PendingCheckout | undefined> {
+    if (!SAFE_ID.test(auditId)) return undefined;
+    return readJson<PendingCheckout>(join(this.pendingDir, `${auditId}.json`));
   }
 
   async markEventProcessed(eventId: string): Promise<boolean> {

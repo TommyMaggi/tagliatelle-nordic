@@ -50,6 +50,12 @@ creem listen --forward-to http://localhost:4242/api/webhooks/creem   # test webh
 
 Test card: `4111 1111 1111 1111`, any future date, any CVC.
 
+**No webhook? The demo still works.** `POST /api/checkout` remembers the checkout it opened, and
+`GET /api/payments/status` asks CREEM for it (`GET /v1/checkouts`) when no signed webhook has arrived yet. When the
+checkout is completed it records the same paid audit and License Key the webhook would, and answers
+`via: "checkout_poll"`. The webhook stays the primary path; the poll is throttled to once a second per audit.
+`payments/smoke-flow.ts` runs that exact demo path (checkout, pay, status, seal, verify) through the route handlers.
+
 One-shot end-to-end check (no webhook tunnel): `payments/smoke-creem.ts` creates the products, opens a $29
 checkout, waits for you to pay, then seals and verifies a sample bundle on CREEM. Run it with the same
 `--env-file-if-exists` flag as above; the exact command is at the top of the file.

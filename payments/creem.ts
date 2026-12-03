@@ -12,9 +12,11 @@ export interface CreemConfig {
 export class CreemError extends Error {
   status: number;
   body: unknown;
+  path: string;
   constructor(status: number, body: unknown, path: string) {
     super(`CREEM ${path} failed with ${status}`);
     this.status = status;
+    this.path = path;
     this.body = body;
   }
 }
@@ -74,6 +76,28 @@ export interface ProductEntity {
   price: number;
   write_result?: { result: string };
   [extra: string]: unknown;
+}
+
+/** Seen on CREEM Test Mode: /v1/checkouts accepts http://localhost but refuses 127.0.0.1, while /v1/products refuses
+ *  any local default_success_url. So a local URL is only ever sent as a checkout's success_url. */
+export function isLocalUrl(u: string): boolean {
+  try {
+    return /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$/.test(new URL(u).hostname);
+  } catch {
+    return true;
+  }
+}
+
+/** License keys of a completed checkout (GET /v1/checkouts). The shape varies, so look in every known place. */
+export function licenseKeysOfCheckout(co: CheckoutEntity): string[] {
+  const c = co as any;
+  const lists = [c.license_keys, c.order?.license_keys, c.feature?.license_keys, c.license_key ? [c.license_key] : undefined];
+  for (const l of lists) {
+    if (!Array.isArray(l)) continue;
+    const keys = l.map((k: any) => (typeof k === "string" ? k : k?.key)).filter((k: unknown): k is string => typeof k === "string" && !!k);
+    if (keys.length) return keys;
+  }
+  return [];
 }
 
 /** The docs disagree on whether `instance` is an object or an array: always work with a list. */
