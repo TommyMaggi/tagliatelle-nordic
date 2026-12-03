@@ -1,6 +1,8 @@
-# AsOfAudit
+# AsItWas
 
-**What did this page say on the day you signed?** AsOfAudit rebuilds a public web page (terms, pricing, privacy policy)
+_Prove the web as it was._
+
+**What did this page say on the day you signed?** AsItWas rebuilds a public web page (terms, pricing, privacy policy)
 as it was on a past date, compares it with today's version clause by clause, and seals the result so anyone can check
 later that it was not changed.
 

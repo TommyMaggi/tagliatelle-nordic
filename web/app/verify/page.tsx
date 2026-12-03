@@ -72,7 +72,7 @@ function Verify() {
           Verify a <em>seal</em>
         </h1>
         <p className="lede">
-          Every AsOfAudit dossier carries a seal id. We ask CREEM whether the license key behind it is real and active,
+          Every AsItWas dossier carries a seal id. We ask CREEM whether the license key behind it is real and active,
           and check that the dossier still has the fingerprint it was sealed with. Anyone can do this, no account needed.
         </p>
       </section>

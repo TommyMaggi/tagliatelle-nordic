@@ -1,6 +1,6 @@
 # AsOfAudit — Forensic Certification of the Web "As It Was on Date X"
 
-> Original idea as written before the build. What we actually built and its contracts are in docs/BRIEF.md and docs/CONTRACTS.md.
+> Original idea as written before the build. The product was later renamed **AsItWas**. What we actually built and its contracts are in docs/BRIEF.md and docs/CONTRACTS.md.
 
 > **One-sentence pitch:** An AI auditor that reconstructs and certifies what a company website, price list or policy stated on an exact past date, and issues a dossier that anyone can verify with a license key.
 
