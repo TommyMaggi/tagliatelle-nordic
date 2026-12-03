@@ -83,7 +83,7 @@ function AuditFlow() {
   }
   function changeDate(next: string) {
     setAsOf(next);
-    if (versions && next) setPicked(closestVersion(versions, `${next}T00:00:00Z`));
+    if (versions) setPicked(next ? closestVersion(versions, `${next}T00:00:00Z`) : null);
   }
   function pickVersion(v: Version) {
     setPicked(v);
@@ -117,7 +117,11 @@ function AuditFlow() {
     };
   }, [versions, picked, versionsUrl, asOf]);
 
-  async function loadVersions(target = url) {
+  async function loadVersions(address = url) {
+    // People paste "notion.so/pricing": the scheme is ours to add.
+    const typed = address.trim();
+    const target = /^https?:\/\//i.test(typed) ? typed : `https://${typed}`;
+    setUrl(target);
     setError(null);
     setVersions(null);
     setPicked(null);
@@ -302,7 +306,7 @@ function AuditFlow() {
               As of
               <input type="date" value={asOf} max={new Date().toISOString().slice(0, 10)} onChange={(e) => changeDate(e.target.value)} />
             </label>
-            <button className="primary" onClick={() => loadVersions()} disabled={phase === "versions" || !url}>
+            <button className="primary" onClick={() => loadVersions()} disabled={phase === "versions" || !url.trim() || !asOf}>
               {phase === "versions" ? "Finding saved copies…" : "Find saved copies"}
             </button>
             <div className="samples">
@@ -370,6 +374,8 @@ function AuditFlow() {
                       click another mark to change)
                     </span>
                   </p>
+                ) : !asOf ? (
+                  <p>Pick a date to see the copy that was online then.</p>
                 ) : earliest ? (
                   <p>
                     No saved copy on or before {fmtDate(asOfIso)}. The first one is <strong>{fmtDate(earliest.acquired_at)}</strong>.
@@ -378,7 +384,7 @@ function AuditFlow() {
                 ) : (
                   <p>Saved copy: <strong>none</strong></p>
                 )}
-                <button className="primary" onClick={runAudit} disabled={!picked || phase === "auditing"}>
+                <button className="primary" onClick={runAudit} disabled={!picked || !asOf || phase === "auditing"}>
                   Compare with today
                 </button>
               </div>
