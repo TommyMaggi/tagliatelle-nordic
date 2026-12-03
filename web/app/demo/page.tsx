@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import Clauses from "../components/Clauses";
+import Clauses, { NOT_NOW, NOT_THEN, Quote } from "../components/Clauses";
 import SealQr from "../components/SealQr";
 import { api, ApiError, closestVersion, explain, fmtDate, unitEconomics, type Audit, type Clause, type Version } from "../lib/api";
 
@@ -67,6 +67,10 @@ function AuditFlow() {
     setAsOf(next);
     if (versions && next) setPicked(closestVersion(versions, `${next}T00:00:00Z`));
   }
+  function pickVersion(v: Version) {
+    setPicked(v);
+    setAsOf(v.acquired_at.slice(0, 10));
+  }
   function reset() {
     window.history.replaceState(null, "", "/demo");
     setVersions(null);
@@ -112,7 +116,8 @@ function AuditFlow() {
       setStep(Math.min(STEPS.length - 1, Math.floor(s / 3.5)));
     }, 200);
     try {
-      const r = await api.audit(versionsUrl, asOfIso, picked.acquired_at);
+      const effectiveAsOf = picked.acquired_at.slice(0, 10) > asOf ? `${picked.acquired_at.slice(0, 10)}T00:00:00Z` : asOfIso;
+      const r = await api.audit(versionsUrl, effectiveAsOf, picked.acquired_at);
       setAuditId(r.audit_id);
       setPreview(r.preview);
       setPreviewMeta({ acquired_at: r.acquired_at, keenable_cost_usd: r.keenable_cost_usd, clauses_total: r.clauses_total, seconds: (Date.now() - t0) / 1000 });
@@ -182,6 +187,11 @@ function AuditFlow() {
     return [...by.entries()];
   }, [versions]);
 
+  const earliest = useMemo(
+    () => (versions?.length ? versions.reduce((a, b) => (Date.parse(b.acquired_at) < Date.parse(a.acquired_at) ? b : a)) : null),
+    [versions],
+  );
+
   const bundle = audit?.bundle ?? null;
   const price = plan === "pack5" ? 99 / 5 : 29;
   const econ = bundle ? unitEconomics(Number(bundle.keenable_cost_usd) || 0, 0, price) : null;
@@ -191,36 +201,40 @@ function AuditFlow() {
 
   return (
     <div className="page">
-      <section className="hero">
-        <h1>
-          What did this page say <em>on that day?</em>
-        </h1>
-        <p className="lede">
-          Pick a public page and a past date. We retrieve the page as it was saved on that date, compare it clause by
-          clause with today, and seal the result so anyone can check later that it was not changed.
-        </p>
-      </section>
+      {phase !== "sealed" && (
+        <>
+          <section className="hero">
+            <h1>
+              What did this page say <em>on that day?</em>
+            </h1>
+            <p className="lede">
+              Pick a public page and a past date. We retrieve the page as it was saved on that date, compare it clause by
+              clause with today, and seal the result so anyone can check later that it was not changed.
+            </p>
+          </section>
 
-      <section className="card form">
-        <label>
-          Page URL
-          <input value={url} onChange={(e) => changeUrl(e.target.value)} placeholder="https://…" spellCheck={false} />
-        </label>
-        <label className="date">
-          As of
-          <input type="date" value={asOf} max={new Date().toISOString().slice(0, 10)} onChange={(e) => changeDate(e.target.value)} />
-        </label>
-        <button className="primary" onClick={loadVersions} disabled={phase === "versions" || !url}>
-          {phase === "versions" ? "Finding saved copies…" : "Find saved copies"}
-        </button>
-        <div className="samples">
-          {SAMPLES.map((s) => (
-            <button key={s.url} className="chip" onClick={() => changeUrl(s.url)}>
-              {s.label}
+          <section className="card form">
+            <label>
+              Page URL
+              <input value={url} onChange={(e) => changeUrl(e.target.value)} placeholder="https://…" spellCheck={false} />
+            </label>
+            <label className="date">
+              As of
+              <input type="date" value={asOf} max={new Date().toISOString().slice(0, 10)} onChange={(e) => changeDate(e.target.value)} />
+            </label>
+            <button className="primary" onClick={loadVersions} disabled={phase === "versions" || !url}>
+              {phase === "versions" ? "Finding saved copies…" : "Find saved copies"}
             </button>
-          ))}
-        </div>
-      </section>
+            <div className="samples">
+              {SAMPLES.map((s) => (
+                <button key={s.url} className="chip" onClick={() => changeUrl(s.url)}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       {error && (
         <p className="error card" role="alert">
@@ -250,7 +264,7 @@ function AuditFlow() {
                           aria-label={`Saved copy of ${fmtDate(v.acquired_at)}`}
                           aria-pressed={picked?.acquired_at === v.acquired_at}
                           className={`tick ${picked?.acquired_at === v.acquired_at ? "on" : ""}`}
-                          onClick={() => setPicked(v)}
+                          onClick={() => pickVersion(v)}
                         />
                       ))}
                     </div>
@@ -258,10 +272,19 @@ function AuditFlow() {
                 ))}
               </div>
               <div className="row">
-                <p>
-                  Saved copy: <strong>{picked ? fmtDate(picked.acquired_at) : "none"}</strong>
-                  <span className="muted"> (closest to {fmtDate(asOfIso)}; click another mark to change)</span>
-                </p>
+                {picked ? (
+                  <p>
+                    Saved copy: <strong>{fmtDate(picked.acquired_at)}</strong>
+                    <span className="muted"> (closest to {fmtDate(asOfIso)}; click another mark to change)</span>
+                  </p>
+                ) : earliest ? (
+                  <p>
+                    No saved copy on or before {fmtDate(asOfIso)}. The first one is <strong>{fmtDate(earliest.acquired_at)}</strong>.
+                    <span className="muted"> Click a mark on the timeline to compare from that date.</span>
+                  </p>
+                ) : (
+                  <p>Saved copy: <strong>none</strong></p>
+                )}
                 <button className="primary" onClick={runAudit} disabled={!picked || phase === "auditing"}>
                   Compare with today
                 </button>
@@ -358,6 +381,37 @@ function AuditFlow() {
         </section>
       )}
 
+      {phase === "sealed" && bundle && seal && (
+        <section className="card finding">
+          <span className="stamp" aria-hidden="true">
+            Sealed
+          </span>
+          <p className="eyebrow">{new URL(bundle.url).hostname.replace(/^www\./, "")}</p>
+          {bundle.clauses[0] ? (
+            <>
+              <h1>{bundle.clauses[0].topic}</h1>
+              <p className="lede">{bundle.clauses[0].impact}</p>
+              <div className="finding-pair">
+                <div className="then">
+                  <p className="label">{fmtDate(bundle.acquired_at)}</p>
+                  <p>
+                    <Quote text={bundle.clauses[0].before} other={bundle.clauses[0].after} missing={NOT_THEN} />
+                  </p>
+                </div>
+                <div className="now">
+                  <p className="label">Today</p>
+                  <p>
+                    <Quote text={bundle.clauses[0].after} other={bundle.clauses[0].before} missing={NOT_NOW} />
+                  </p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <h1>No differences found</h1>
+          )}
+        </section>
+      )}
+
       {phase === "sealed" && audit && bundle && seal && (
         <section className="card">
           <div className="sealed-head">
@@ -410,13 +464,16 @@ function AuditFlow() {
             <SealQr path={verifyHref!} />
           </div>
           {econ && (
-            <div className="ticker">
-              <span>Keenable ${econ.keenable.toFixed(3)}</span>
-              <span>CREEM fee ${econ.creem.toFixed(2)}</span>
-              <span>Price ${econ.price.toFixed(2)}{plan === "pack5" ? " (pack of 5)" : ""}</span>
-              <strong>Gross margin {(econ.margin * 100).toFixed(1)}%</strong>
-              <span className="muted">Demo economics · price before VAT · AI cost not included</span>
-            </div>
+            <details className="econ">
+              <summary>Demo economics</summary>
+              <div className="ticker">
+                <span>Keenable ${econ.keenable.toFixed(3)}</span>
+                <span>CREEM fee ${econ.creem.toFixed(2)}</span>
+                <span>Price ${econ.price.toFixed(2)}{plan === "pack5" ? " (pack of 5)" : ""}</span>
+                <strong>Gross margin {(econ.margin * 100).toFixed(1)}%</strong>
+                <span className="muted">Demo economics · price before VAT · AI cost not included</span>
+              </div>
+            </details>
           )}
           <p className="muted">A record of what the page said and when. It is not legal advice.</p>
           <Clauses clauses={bundle.clauses} beforeLabel={fmtDate(bundle.acquired_at)} afterLabel="Today" />

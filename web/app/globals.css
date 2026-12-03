@@ -97,7 +97,7 @@ button, .primary, .ghost { font: inherit; cursor: pointer; }
 .steps li.now::before { content: "◐"; color: var(--accent); }
 .steps li.done::before { content: "●"; color: var(--verified); }
 
-/* Clause diff: the past in red, today in green */
+/* Clause diff: the past in blue, today neutral. Green is only for "verified". */
 .clauses { display: grid; gap: 10px; }
 .clause-head { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 12px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
 .clause { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--minor); border-radius: 8px; padding: 12px; }
@@ -106,8 +106,10 @@ button, .primary, .ghost { font: inherit; cursor: pointer; }
 .clause h3 { font-size: 15px; margin: 6px 0 4px; }
 .impact { font-size: 13px; color: var(--muted); margin: 0; }
 blockquote { margin: 0; font-size: 14px; line-height: 1.5; border-radius: 6px; padding: 10px; background: var(--raised); }
-.clause blockquote:nth-of-type(1) { background: var(--removed-tint); border: 1px solid #fecaca; color: #7f1d1d; }
-.clause blockquote:nth-of-type(2) { background: var(--added-tint); border: 1px solid #bbf7d0; color: #14532d; }
+.clause blockquote:nth-of-type(1) { background: var(--accent-tint); border: 1px solid #bfdbfe; color: #1e3a8a; }
+.clause blockquote:nth-of-type(2) { background: var(--card); border: 1px solid #a1a1aa; color: var(--ink); }
+mark { background: #fde68a; color: inherit; font-weight: 600; border-radius: 3px; padding: 0 2px; }
+.clause blockquote:nth-of-type(1) mark, .then mark { background: #bfdbfe; }
 .clause blockquote.empty { color: var(--muted); font-style: italic; background: var(--raised); border-color: var(--line); }
 .badge { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; border-radius: 4px; padding: 2px 6px; margin-right: 6px; background: var(--raised); color: var(--minor); }
 .badge.sev-critical { background: var(--removed-tint); color: var(--removed); }
@@ -236,3 +238,28 @@ body {
   .land-hero h1 { font-size: 36px; }
   .vs, .when { grid-template-columns: 1fr; }
 }
+
+/* Sealed dossier: the finding first */
+.finding { position: relative; padding: 28px; }
+.finding h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin: 6px 180px 6px 0; }
+.finding .lede { margin: 0 180px 20px 0; font-size: 18px; }
+.finding-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.finding-pair > div { border-radius: 10px; padding: 16px 18px; border: 1px solid #a1a1aa; }
+.finding-pair .then { background: var(--accent-tint); border-color: #bfdbfe; color: #1e3a8a; }
+.finding-pair p:last-child { margin: 8px 0 0; font-size: 22px; line-height: 1.4; font-weight: 600; }
+.stamp { position: absolute; top: 24px; right: 28px; font-family: var(--mono-font); font-size: 28px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--verified); border: 4px solid var(--verified); border-radius: 8px; padding: 4px 14px; transform: rotate(-8deg); animation: stamp-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) 0.4s backwards; }
+@keyframes stamp-in { from { opacity: 0; transform: rotate(-8deg) scale(3); } }
+.econ summary { cursor: pointer; font-family: var(--mono-font); font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.seal-qr .link { margin-top: 4px; font-size: 13px; }
+.qr-full { border: 0; border-radius: 16px; padding: 24px; text-align: center; font-size: 24px; font-weight: 600; cursor: pointer; }
+.qr-full::backdrop { background: rgba(9, 9, 11, 0.85); }
+.qr-full svg { width: min(72vh, 80vw); height: auto; border: 0; }
+.qr-full p { margin: 12px 0 0; }
+@media (max-width: 760px) {
+  .finding h1 { margin-right: 0; font-size: 26px; padding-top: 48px; }
+  .finding .lede { margin-right: 0; }
+  .finding-pair { grid-template-columns: 1fr; }
+  .finding-pair p:last-child { font-size: 18px; }
+  .stamp { top: 16px; font-size: 20px; border-width: 3px; }
+}
+@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }

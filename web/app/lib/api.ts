@@ -80,6 +80,7 @@ const MESSAGES: Record<string, string> = {
   page_too_long: "This page is too long to compare in one pass. Try a more specific page, such as the terms or pricing page.",
   archive_unavailable: "The backup archive did not answer. Try again in a moment.",
   quotes_not_verified: "We could not confirm the quotes word for word, so we did not show them. Try another date.",
+  snapshot_after_as_of: "The saved copy is newer than the date you asked about. Pick a date on or after the first saved copy.",
   missing_llm_key: "The AI comparison is not configured on this server: an API key is missing. This is a setup problem, not something to retry.",
   llm_failed: "The comparison step failed. Try again in a moment.",
   audit_failed: "The comparison failed. Try another date or page.",
@@ -102,13 +103,15 @@ export function explain(e: unknown): string {
 export const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-// The snapshot closest to the date the user asked about, never after it when one exists before.
+// The snapshot closest to the asked date, on or before that day (UTC). Never falls back to a later copy.
 export function closestVersion(versions: Version[], asOf: string): Version | null {
   if (!versions.length) return null;
   const t = Date.parse(asOf);
-  const before = versions.filter((v) => Date.parse(v.acquired_at) <= t);
-  const pool = before.length ? before : versions;
-  return pool.reduce((a, b) =>
+  if (Number.isNaN(t)) return null;
+  const endOfDay = Math.floor(t / 86_400_000 + 1) * 86_400_000;
+  const before = versions.filter((v) => Date.parse(v.acquired_at) < endOfDay);
+  if (!before.length) return null;
+  return before.reduce((a, b) =>
     Math.abs(Date.parse(b.acquired_at) - t) < Math.abs(Date.parse(a.acquired_at) - t) ? b : a,
   );
 }
