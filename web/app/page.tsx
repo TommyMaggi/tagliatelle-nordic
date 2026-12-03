@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { showUnderTheHood } from "./lib/flags";
 
 // Landing page for paralegal and litigation-support teams.
 // Every claim here must match what the demo at /demo actually does.
@@ -49,16 +48,7 @@ const WHEN = [
   ["Due diligence", "What did the target promise its customers about data use before the deal?"],
 ];
 
-const CREEM = [
-  ["License key = the seal", "Each dossier activates a license key. The activation carries the dossier's fingerprint, so CREEM, a third party, holds the record of what was sealed and when."],
-  ["Activations = the pack", "The $99 pack is one key with 5 activations. Each seal spends one. No ledger of our own to trust."],
-  ["Agents can buy on their own", "A buyer agent seals dossiers from the pack with no human in the loop. When the pack is spent it gets HTTP 402 and a checkout link, and a person tops it up."],
-  ["Signed webhook", "Payment confirmation arrives HMAC-signed. An unsigned call is refused with 401."],
-  ["Merchant of Record", "CREEM handles VAT, invoices, refunds and chargebacks for every sale, so a four-person startup can sell this in the EU on day one."],
-];
-
 export default function Landing() {
-  const hood = showUnderTheHood();
   return (
     <div className="page landing">
       <section className="land-top">
@@ -109,6 +99,21 @@ export default function Landing() {
       </figure>
       </section>
 
+      <section>
+        <h2 className="section-title">What happens, step by step</h2>
+        <ol className="flow" aria-label="How a dossier is made">
+          {FLOW.map((s) => (
+            <li key={s.n} className={`flow-step who-${s.who === "CREEM" ? "creem" : s.who.startsWith("Keenable") ? "keenable" : "other"}`}>
+              <span className="flow-n">{s.n}</span>
+              <span className="flow-who">{s.who}</span>
+              <strong>{s.title}</strong>
+              <p>{s.body}</p>
+              <span className="flow-proof">{s.proof}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section className="card">
         <h2>Today, without it</h2>
         <div className="vs">
@@ -129,21 +134,6 @@ export default function Landing() {
             </ul>
           </div>
         </div>
-      </section>
-
-      <section>
-        <h2 className="section-title">What happens, step by step</h2>
-        <ol className="flow" aria-label="How a dossier is made">
-          {FLOW.map((s) => (
-            <li key={s.n} className={`flow-step who-${s.who === "CREEM" ? "creem" : s.who.startsWith("Keenable") ? "keenable" : "other"}`}>
-              <span className="flow-n">{s.n}</span>
-              <span className="flow-who">{s.who}</span>
-              <strong>{s.title}</strong>
-              <p>{s.body}</p>
-              <span className="flow-proof">{s.proof}</span>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section className="card">
@@ -174,24 +164,6 @@ export default function Landing() {
             our roadmap. This is not legal advice.
           </li>
         </ul>
-      </section>
-
-      <section className="card">
-        <h2>What CREEM does here, beyond taking the payment</h2>
-        <div className="creem-grid">
-          {CREEM.map(([t, d]) => (
-            <div key={t}>
-              <strong>{t}</strong>
-              <p>{d}</p>
-            </div>
-          ))}
-        </div>
-        {hood && (
-          <p className="muted">
-            Every use with its API call, code and proof: <Link href="/creem">how we use CREEM</Link> ·{" "}
-            <Link href="/keenable">how we use Keenable</Link>
-          </p>
-        )}
       </section>
 
       <section id="pricing" className="pricing">

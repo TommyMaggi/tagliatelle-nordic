@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import ControlsDrawer from "./components/ControlsDrawer";
@@ -7,11 +7,11 @@ import NavLinks from "./components/NavLinks";
 import { showUnderTheHood } from "./lib/flags";
 import { AsItWasLogo } from "./components/AsItWasLogo";
 
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const sans = Space_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "AsItWas: prove the web as it was",
+  title: "AsItWas: see what the page used to say",
   description: "See what a web page said on a past date, compare it with today, and seal the result so anyone can check it.",
 };
 
