@@ -1,73 +1,75 @@
-# AsOfAudit — Certificazione Forense del Web "Com'era alla Data X"
+# AsOfAudit — Forensic Certification of the Web "As It Was on Date X"
 
-> **Pitch in una frase:** Un revisore AI che ricostruisce e certifica ciò che un sito aziendale, un listino o una policy dichiaravano esattamente a una data passata, emettendo un dossier verificabile tramite chiave di licenza.
+> Original idea as written before the build. What we actually built and its contracts are in docs/BRIEF.md and docs/CONTRACTS.md.
 
----
-
-## Il Problema & Casi Reali
-Quando scoppia un contenzioso contrattuale, un chargeback B2B o un audit regolatorio (oggi reso più severo dall'**EU AI Act 2026**), provare cosa dichiarava una pagina prezzi, una privacy policy o i Termini di Servizio di un fornitore mesi prima richiede settimane di perizie manuali.
-
-* **Casi reali:** dal patteggiamento da **$150M di Adobe** sui termini di abbonamento online ai cambi silenziosi di clausole AI nei ToS SaaS (es. Zoom/Adobe), fino alle PMI che perdono cause da **$50k–$250k** perché sovrascrivendo il sito non riescono a dimostrare in giudizio quale versione fosse live al momento della firma.
-* **Chi paga:** Team legali, IP e Risk/GRC di aziende software, fintech ed e-commerce B2B per singoli dossier certificati (*"Time-Locked Evidence Bundle"*), verifiche pre-acquisizione (M&A) e audit di compliance.
+> **One-sentence pitch:** An AI auditor that reconstructs and certifies what a company website, price list or policy stated on an exact past date, and issues a dossier that anyone can verify with a license key.
 
 ---
 
-## Modello di Ricavo (CREEM)
-* **Pay-per-Audit:** **$29** una tantum per singolo dossier certificato.
-* **Pacchetti Prepagati (Customer Credits):** **$99 per 5 audit** (ideale per team legali/GRC e per uso programmatico/agentico).
-* **Certificato Verificabile via License Key:** ogni dossier emette automaticamente una **CREEM License Key** validabile pubblicamente tramite endpoint proxy lato server (`validate-license`), senza mai esporre la API key CREEM al client.
+## The Problem & Real Cases
+When a contract dispute, a B2B chargeback or a regulatory audit breaks out (now made stricter by the **EU AI Act 2026**), proving what a vendor's pricing page, privacy policy or Terms of Service said months earlier takes weeks of manual expert work.
+
+* **Real cases:** from Adobe's **$150M settlement** over online subscription terms, to silent changes of AI clauses in SaaS ToS (e.g. Zoom/Adobe), to small and medium businesses that lose **$50k–$250k** lawsuits because, after overwriting their site, they cannot prove in court which version was live when the contract was signed.
+* **Who pays:** Legal, IP and Risk/GRC teams at software, fintech and B2B e-commerce companies, for single certified dossiers (*"Time-Locked Evidence Bundle"*), pre-acquisition checks (M&A) and compliance audits.
 
 ---
 
-## Come Spremere Keenable e CREEM al Massimo (Le Figate per i Punti)
-
-### Keenable: mosse da Power User
-* **Timeline Gratuita Anti-`not_captured`:** `/v1/time-machine/versions` costa **$0** (`fetch.time_machine_versions`) e restituisce solo i timestamp `acquired_at` senza scaricare testo. Usandolo con `collapse: "month"` (o `"week"`), disegniamo una timeline interattiva degli snapshot *realmente esistenti* prima ancora che il giudice clicchi: azzeriamo il rischio di `not_captured` in demo e passiamo al `/fetch` esattamente l'`acquired_at` scelto.
-* **Live Unit Economics Ticker:** ogni chiamata Time Machine restituisce un oggetto `usage` con il costo esatto in dollari (`total.amount_decimal`). Mostriamo in tempo reale nella UI la metrica reale della chiamata appena eseguita: *Costo Keenable: $0.008 (2 pagine) → Prezzo CREEM: $29.00 → Margine lordo reale: 99,97%*.
-* **Catena di Custodia (`session_id` + `X-Request-Id`):** raggruppiamo tutte le chiamate di un singolo audit sotto lo stesso `session_id` (header `X-Keenable-Session-Id`) e salviamo gli `X-Request-Id` restituiti da Keenable dentro il certificato finale. Non è un riassunto AI, è un reperto tracciabile fino all'infrastruttura di acquisizione.
-* **Contesto Zero-Leakage (`/time-machine/search`):** oltre al diff della singola pagina, lanciamo una ricerca storica con `as_of` e `include_domains` (1 dominio per chiamata) per estrarre blog post, annunci o changelog pubblicati *prima* della data scelta, garantendo zero contaminazione futura.
-
-### CREEM: da semplice paywall a pezzo core del prodotto
-* **License Key = Certificato Crittografico Pubblico:** al webhook `checkout.completed`, generiamo il dossier, calcoliamo l'hash `SHA-256` dell'intero bundle (testo `as_of`, testo live, diff, `acquired_at` e `X-Request-Id` Keenable) e lo leghiamo alla **CREEM License Key** emessa. Sulla pagina pubblica `/verify` chiunque (un avvocato o un giudice in sala) incolla la chiave: il backend esegue `validate-license` lato server e mostra il badge verde con l'hash verificato.
-* **Agent-to-Agent Commerce (HTTP 402 / "Agent Mode"):** esponiamo un endpoint API/MCP dedicato agli agenti. In 20 secondi di demo mostriamo un secondo agente AI (es. un *M&A Due Diligence Agent*) che richiede un audit, incontra il paywall CREEM, paga autonomamente scalando **Customer Credits** prepagati, riceve la License Key valida e ingerisce il JSON certificato nel suo ragionamento.
-
-### Boost Infrastrutturale (Opzionale): Verda Inference API
-* L'analisi diff clausola per clausola gira su **Verda Inference API** (cloud AI europeo sovrano a Helsinki con modelli open-weight), con Claude come fallback istantaneo via env var (`LLM_PROVIDER=verda|claude`): argomento di vendita reale sulla sovranità dei dati per l'EU AI Act + idoneità automatica al bounty Verda con 15 minuti di setup.
+## Revenue Model (CREEM)
+* **Pay-per-Audit:** **$29** one-time for a single certified dossier.
+* **Prepaid Packs (Customer Credits):** **$99 for 5 audits** (ideal for legal/GRC teams and for programmatic/agent use).
+* **Certificate Verifiable via License Key:** every dossier automatically issues a **CREEM License Key** that anyone can validate publicly through a server-side proxy endpoint (`validate-license`), without ever exposing the CREEM API key to the client.
 
 ---
 
-## Test di Rimozione
-* **Senza Keenable Time Machine:** un LLM non può provare che un testo esistesse prima di una certa data né eliminare il data leakage dal futuro.
-* **Senza CREEM:** mancano sia la riscossione fiscale globale e i crediti per l'acquisto agentico, sia l'infrastruttura di License Keys validabili che trasforma un PDF in un certificato forense verificabile da terzi.
+## Getting the Most Out of Keenable and CREEM
+
+### Keenable: power-user moves
+* **Free Timeline That Prevents `not_captured`:** `/v1/time-machine/versions` costs **$0** (`fetch.time_machine_versions`) and returns only the `acquired_at` timestamps, without downloading any text. Used with `collapse: "month"` (or `"week"`), we draw an interactive timeline of the snapshots that *really exist* before the judge even clicks: this removes the risk of `not_captured` in the demo, and we pass exactly the chosen `acquired_at` to `/fetch`.
+* **Live Unit Economics Ticker:** every Time Machine call returns a `usage` object with the exact cost in dollars (`total.amount_decimal`). We show in the UI, in real time, the real numbers of the call that just ran: *Keenable cost: $0.008 (2 pages) → CREEM price: $29.00 → Real gross margin: 99.97%*.
+* **Chain of Custody (`session_id` + `X-Request-Id`):** we group all the calls of a single audit under the same `session_id` (header `X-Keenable-Session-Id`) and store the `X-Request-Id` values returned by Keenable inside the final certificate. It is not an AI summary, it is evidence traceable back to the capture infrastructure.
+* **Zero-Leakage Context (`/time-machine/search`):** besides the diff of the single page, we run a historical search with `as_of` and `include_domains` (1 domain per call) to pull out blog posts, announcements or changelogs published *before* the chosen date, guaranteeing zero contamination from the future.
+
+### CREEM: from a simple paywall to a core part of the product
+* **License Key = Public Cryptographic Certificate:** on the `checkout.completed` webhook, we generate the dossier, compute the `SHA-256` hash of the whole bundle (`as_of` text, live text, diff, `acquired_at` and Keenable `X-Request-Id`) and bind it to the issued **CREEM License Key**. On the public `/verify` page anyone (a lawyer or a judge in the room) pastes the key: the backend runs `validate-license` server-side and shows the green badge with the verified hash.
+* **Agent-to-Agent Commerce (HTTP 402 / "Agent Mode"):** we expose an API/MCP endpoint built for agents. In 20 seconds of the demo we show a second AI agent (e.g. an *M&A Due Diligence Agent*) that requests an audit, hits the CREEM paywall, pays on its own by spending prepaid **Customer Credits**, receives the valid License Key and takes the certified JSON into its reasoning.
+
+### Infrastructure Boost (Optional): Verda Inference API
+* The clause-by-clause diff analysis runs on **Verda Inference API** (a sovereign European AI cloud in Helsinki with open-weight models), with Claude as an instant fallback through an env var (`LLM_PROVIDER=verda|claude`): a real selling point on data sovereignty for the EU AI Act, plus automatic eligibility for the Verda bounty with 15 minutes of setup.
 
 ---
 
-## Momento Wow della Demo (90 secondi)
-1. Un giudice propone dal vivo un dominio noto (es. pagina prezzi o Termini di Servizio) e una data passata del 2024 o 2025.
-2. L'app interroga `/v1/time-machine/versions` ($0) e mostra la **timeline reale degli snapshot**.
-3. Genera il **diff clausola per clausola** tra quella data e oggi (con citazioni esatte, contesto da `/time-machine/search` e **Live Unit Economics Ticker**).
-4. Sblocca il dossier tramite **CREEM**, rilascia la **License Key** legata all'hash `SHA-256` + `X-Request-Id` e la verifica all'istante sulla pagina pubblica `/verify`.
-5. **Colpo di teatro finale (20 sec):** un secondo agente AI compra e valida un dossier in autonomia via API scalando Customer Credits CREEM.
+## Removal Test
+* **Without Keenable Time Machine:** an LLM cannot prove that a text existed before a certain date, nor remove data leakage from the future.
+* **Without CREEM:** we lose both the global tax-compliant payment collection and the credits for agent purchases, and also the infrastructure of verifiable License Keys that turns a PDF into a forensic certificate that third parties can verify.
 
 ---
 
-## Piano MVP in 8 Ore (4 Sviluppatori)
+## Demo Wow Moment (90 seconds)
+1. A judge proposes a well-known domain live (e.g. a pricing page or Terms of Service) and a past date in 2024 or 2025.
+2. The app queries `/v1/time-machine/versions` ($0) and shows the **real timeline of snapshots**.
+3. It generates the **clause-by-clause diff** between that date and today (with exact citations, context from `/time-machine/search` and the **Live Unit Economics Ticker**).
+4. It unlocks the dossier through **CREEM**, issues the **License Key** bound to the `SHA-256` hash + `X-Request-Id`, and verifies it instantly on the public `/verify` page.
+5. **Final showstopper (20 sec):** a second AI agent buys and validates a dossier on its own via API, spending CREEM Customer Credits.
 
-| Stream | Responsabilità | Deliverable Principali |
+---
+
+## 8-Hour MVP Plan (4 Developers)
+
+| Stream | Responsibility | Main Deliverables |
 | :--- | :--- | :--- |
-| **1. Backend Core & Keenable/LLM** | Pipeline storica e analisi AI | Wrapper REST su `time-machine/versions`, `time-machine/fetch`, `fetch` live e `time-machine/search` (con `session_id` e `X-Request-Id`); diff clause-by-clause via Verda Inference API (+ fallback Claude); calcolo `SHA-256` e lettura `usage.total.amount_decimal`. |
-| **2. CREEM & Agentic Flow** | Monetizzazione, chiavi e Agent Mode | Setup prodotto one-time ($29 + License Key) e pack Customer Credits ($99/5) su `test-api.creem.io`; webhook `checkout.completed`; endpoint proxy `/api/verify` (`validate-license`); endpoint/script Buyer Agent per acquisto autonomo. |
-| **3. Frontend UI/UX** | Interfaccia audit e verifica | Input URL + timeline interattiva `/versions` + date picker `as_of`; vista diff a due colonne con badge clausole critiche; **Live Unit Economics Ticker**; pagina pubblica `/verify` con verifica chiave e catena di custodia. |
-| **4. Integration, Demo & Pitch** | Affidabilità e storytelling | Fallback su `query_time` di `/v1/search`; 2 casi reali pre-testati (es. ToS/Pricing SaaS); test end-to-end; video backup da 2 minuti e post summary su Discord per Verda. |
+| **1. Backend Core & Keenable/LLM** | Historical pipeline and AI analysis | REST wrapper over `time-machine/versions`, `time-machine/fetch`, live `fetch` and `time-machine/search` (with `session_id` and `X-Request-Id`); clause-by-clause diff via Verda Inference API (+ Claude fallback); `SHA-256` calculation and reading `usage.total.amount_decimal`. |
+| **2. CREEM & Agentic Flow** | Monetization, keys and Agent Mode | One-time product setup ($29 + License Key) and Customer Credits pack ($99/5) on `test-api.creem.io`; `checkout.completed` webhook; `/api/verify` proxy endpoint (`validate-license`); Buyer Agent endpoint/script for autonomous purchase. |
+| **3. Frontend UI/UX** | Audit and verification interface | URL input + interactive `/versions` timeline + `as_of` date picker; two-column diff view with critical-clause badges; **Live Unit Economics Ticker**; public `/verify` page with key verification and chain of custody. |
+| **4. Integration, Demo & Pitch** | Reliability and storytelling | Fallback on `query_time` of `/v1/search`; 2 pre-tested real cases (e.g. SaaS ToS/Pricing); end-to-end tests; 2-minute backup video and summary post on Discord for Verda. |
 
 ---
 
-## Ipotesi Più Rischiosa & Test nei Primi 30 Minuti (Go/No-Go)
-* **Rischio:** Time Machine è disattivato di default (`403 Feature not enabled`).
-* **Azione immediata (T+0 → T+30 min):** lanciare subito una chiamata `POST /v1/time-machine/versions` per ottenere l'`X-Request-Id` e richiedere allo staff Keenable presente a Startup Sauna l'abilitazione dell'organizzazione. Appena attiva, testare `/versions` su 5 domini reali ad alto impatto (ToS/Pricing) per confermare la densità degli snapshot.
+## Riskiest Assumption & Test in the First 30 Minutes (Go/No-Go)
+* **Risk:** Time Machine is disabled by default (`403 Feature not enabled`).
+* **Immediate action (T+0 → T+30 min):** immediately fire a `POST /v1/time-machine/versions` call to get the `X-Request-Id`, and ask the Keenable staff present at Startup Sauna to enable the organization. As soon as it is active, test `/versions` on 5 real high-impact domains (ToS/Pricing) to confirm the snapshot density.
 
 ---
 
-## Posizionamento & Affollamento
-* **Affollamento stimato:** **Basso (<10%)** — la maggior parte dei team si limiterà a Search/Fetch standard ignorando Time Machine e usando CREEM solo come checkout base senza License Key crittografiche né acquisto Agent-to-Agent.
-* **Fonti e riferimenti:** Keenable Time Machine API, CREEM Licenses & Customer Credits, contesto normativo EU AI Act 2026.
+## Positioning & Competition
+* **Estimated competition:** **Low (<10%)** — most teams will stick to standard Search/Fetch, ignoring Time Machine and using CREEM only as a basic checkout, without cryptographic License Keys or Agent-to-Agent purchases.
+* **Sources and references:** Keenable Time Machine API, CREEM Licenses & Customer Credits, EU AI Act 2026 regulatory context.
