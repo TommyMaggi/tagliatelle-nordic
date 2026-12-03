@@ -37,6 +37,7 @@ export default function NavLinks({ hood }: { hood: boolean }) {
   return (
     <>
       <Link href="/demo" aria-current={cur("/demo")}>Live demo</Link>
+      <Link href="/account" aria-current={cur("/account")}>My reports</Link>
       <Link href="/#pricing" className="nav-pricing">Pricing</Link>
       <Link href="/verify" aria-current={cur("/verify")}>Verify a seal</Link>
       <Link href="/compliance" aria-current={cur("/compliance")} className="nav-compliance">Compliance</Link>

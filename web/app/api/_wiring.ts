@@ -20,10 +20,28 @@ import type {
   VersionsRequest,
 } from "../../../shared/types.ts";
 import { appendEvent } from "./_lib/auditlog.ts";
+import {
+  attachAuditToUser,
+  auditExists,
+  AUDIT_ID_RE,
+  authenticateUser,
+  AuthError,
+  clearSessionCookieHeader,
+  getSessionUser,
+  getUserById,
+  listUserReports,
+  registerUser,
+  removeAuditFromUser,
+  sessionCookieHeader,
+  signSessionToken,
+} from "./_lib/auth.ts";
 import { checkPublicUrl } from "./_lib/ssrf.ts";
 
-export const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+export const json = (status: number, body: unknown, extraHeaders?: Record<string, string>) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...(extraHeaders ?? {}) },
+  });
 
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 const AUDIT_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -114,8 +132,19 @@ async function auditInput(b: Record<string, unknown> | null): Promise<AuditReque
 // POST /api/audit {url, as_of, acquired_at} -> {audit_id, preview}
 export async function createAudit(req: Request): Promise<Response> {
   const input = await auditInput(await body(req));
-  const res = input instanceof Response ? input : await guard("audit", async () => json(200, await agent.createAudit(input)));
-  return record("POST /api/audit", res, await auditIdFrom(res));
+  const res =
+    input instanceof Response ? input : await guard("audit", async () => json(200, await agent.createAudit(input)));
+  const id = await auditIdFrom(res);
+  if (!(input instanceof Response) && res.ok && typeof id === "string") {
+    try {
+      const dataDir = process.env.DATA_DIR || "data";
+      const user = getSessionUser(req, dataDir);
+      if (user) attachAuditToUser(dataDir, user.user_id, id, { url: input.url, as_of: input.as_of });
+    } catch {
+      /* never fail audit saving on account attach error */
+    }
+  }
+  return record("POST /api/audit", res, id);
 }
 
 // GET /api/audit/:audit_id -> {audit}. Read-only polling: not logged.
@@ -143,8 +172,96 @@ export const payments = (name: PaymentsHandler) => async (req: Request) => {
     auditId = b?.audit_id ?? b?.object?.metadata?.audit_id; // webhook: CREEM event metadata
   }
   const res = await guard(name, async () => (await getPayments()).handlers[name](req));
+  if ((name === "checkout" || name === "seal") && res.ok && typeof auditId === "string" && AUDIT_ID_RE.test(auditId)) {
+    try {
+      const dataDir = process.env.DATA_DIR || "data";
+      const user = getSessionUser(req, dataDir);
+      if (user) attachAuditToUser(dataDir, user.user_id, auditId);
+    } catch {
+      /* ignore account attach failures */
+    }
+  }
   return route ? record(route, res, auditId) : res;
 };
+
+// Account auth & personal report library handlers (cookie-signed session, zero PII in audit log).
+export async function authRegister(req: Request): Promise<Response> {
+  const b = await body(req);
+  const res = await guard("auth_register", async () => {
+    const dataDir = process.env.DATA_DIR || "data";
+    const user = registerUser(dataDir, { email: b?.email, password: b?.password, name: b?.name, consent: b?.consent });
+    const token = signSessionToken(user.user_id, dataDir);
+    return json(201, { user }, { "set-cookie": sessionCookieHeader(token, req) });
+  });
+  return record("POST /api/auth/register", res);
+}
+
+export async function authLogin(req: Request): Promise<Response> {
+  const b = await body(req);
+  const res = await guard("auth_login", async () => {
+    const dataDir = process.env.DATA_DIR || "data";
+    let user;
+    try {
+      user = authenticateUser(dataDir, { email: b?.email, password: b?.password });
+    } catch (e) {
+      if (e instanceof AuthError) return json(401, { error: "invalid_credentials" });
+      throw e;
+    }
+    if (!user) return json(401, { error: "invalid_credentials" });
+    const token = signSessionToken(user.user_id, dataDir);
+    return json(200, { user }, { "set-cookie": sessionCookieHeader(token, req) });
+  });
+  return record("POST /api/auth/login", res);
+}
+
+export async function authLogout(req: Request): Promise<Response> {
+  const res = json(200, { ok: true }, { "set-cookie": clearSessionCookieHeader(req) });
+  return record("POST /api/auth/logout", res);
+}
+
+export async function authMe(req: Request): Promise<Response> {
+  const dataDir = process.env.DATA_DIR || "data";
+  const user = getSessionUser(req, dataDir);
+  return json(200, { user });
+}
+
+export async function accountReports(req: Request): Promise<Response> {
+  const dataDir = process.env.DATA_DIR || "data";
+  const session = getSessionUser(req, dataDir);
+  if (!session) return json(401, { error: "unauthorized" });
+  const u = new URL(req.url);
+  const reports = listUserReports(dataDir, session.user_id, {
+    q: u.searchParams.get("q") ?? undefined,
+    status: u.searchParams.get("status") ?? undefined,
+  });
+  const user = getUserById(dataDir, session.user_id) ?? session;
+  return json(200, { user, reports });
+}
+
+export async function accountClaimReport(req: Request): Promise<Response> {
+  const dataDir = process.env.DATA_DIR || "data";
+  const session = getSessionUser(req, dataDir);
+  if (!session) return json(401, { error: "unauthorized" });
+  const b = await body(req);
+  const auditId = typeof b?.audit_id === "string" ? b.audit_id.trim() : "";
+  if (!AUDIT_ID_RE.test(auditId)) return json(400, { error: "bad_audit_id" });
+  const info = auditExists(dataDir, auditId);
+  if (!info.exists) return json(404, { error: "audit_not_found" });
+  attachAuditToUser(dataDir, session.user_id, auditId, { url: info.url, as_of: info.as_of });
+  const res = json(200, { ok: true, audit_id: auditId });
+  return record("POST /api/account/reports", res, auditId);
+}
+
+export async function accountRemoveReport(req: Request): Promise<Response> {
+  const dataDir = process.env.DATA_DIR || "data";
+  const session = getSessionUser(req, dataDir);
+  if (!session) return json(401, { error: "unauthorized" });
+  const auditId = new URL(req.url).searchParams.get("audit_id")?.trim() ?? "";
+  if (!AUDIT_ID_RE.test(auditId)) return json(400, { error: "bad_audit_id" });
+  removeAuditFromUser(dataDir, session.user_id, auditId);
+  const res = json(200, { ok: true });
+  return record("DELETE /api/account/reports", res, auditId);
+}
 
 // POST /api/agent/buy-audit {url, as_of, acquired_at, license_key}
 //   -> {audit} sealed, or 402 {error: "no_activations_left", checkout_url} (a pack5 checkout to buy more).
