@@ -2,7 +2,7 @@
 // single: $29, one License Key with 1 activation  = 1 sealed dossier
 // pack5:  $99, one License Key with 5 activations = 5 sealed dossiers (each seal is one activation)
 import type { Plan } from "./store.ts";
-import type { ProductInput } from "./creem.ts";
+import { creemUrl, type ProductInput } from "./creem.ts";
 
 export const PLANS: Record<Plan, { externalId: string; price: number; seals: number; label: string }> = {
   single: { externalId: "asofaudit-dossier-single", price: 2900, seals: 1, label: "AsOfAudit dossier" },
@@ -20,7 +20,7 @@ export function productInputs(successUrl?: string): Record<Plan, ProductInput> {
       currency: "USD",
       billing_type: "onetime",
       tax_category: "saas",
-      ...(successUrl ? { default_success_url: successUrl } : {}),
+      ...(successUrl ? { default_success_url: creemUrl(successUrl) } : {}),
       features: [
         {
           type: "licenseKey",

@@ -76,6 +76,17 @@ export interface ProductEntity {
   [extra: string]: unknown;
 }
 
+/** CREEM rejects "localhost" in success URLs ("must be a URL address": it wants a TLD or an IP). Same page via 127.0.0.1. */
+export function creemUrl(u: string): string {
+  try {
+    const url = new URL(u);
+    if (url.hostname === "localhost") url.hostname = "127.0.0.1";
+    return url.toString();
+  } catch {
+    return u;
+  }
+}
+
 /** License keys of a completed checkout (GET /v1/checkouts). The shape varies, so look in every known place. */
 export function licenseKeysOfCheckout(co: CheckoutEntity): string[] {
   const c = co as any;

@@ -9,7 +9,7 @@
 //                             request is ignored); 409 bundle_not_ready, 402 not_paid | no_activations_left,
 //                             403 if the key belongs to another paid audit
 //   POST /api/verify          {license_key, instance_id, bundle?}     -> VerifyResult
-import { CreemError, licenseKeysOfCheckout, type CreemClient } from "./creem.ts";
+import { CreemError, creemUrl, licenseKeysOfCheckout, type CreemClient } from "./creem.ts";
 import { isPlan, PLANS } from "./products.ts";
 import { sealDossier, verifyDossier } from "./seal.ts";
 import type { PaymentsStore } from "./store.ts";
@@ -60,7 +60,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       const co = await deps.creem.createCheckout({
         product_id: deps.productIds[plan],
         request_id: b.audit_id,
-        success_url: `${deps.appUrl.replace(/\/+$/, "")}/?audit_id=${encodeURIComponent(b.audit_id)}&paid=1`,
+        success_url: creemUrl(`${deps.appUrl.replace(/\/+$/, "")}/?audit_id=${encodeURIComponent(b.audit_id)}&paid=1`),
         metadata,
       });
       await deps.store.savePendingCheckout({ auditId: b.audit_id, plan, checkoutId: co.id, createdAt: new Date().toISOString() });
