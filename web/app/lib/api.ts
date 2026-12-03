@@ -27,7 +27,7 @@ export const api = {
       body: JSON.stringify({ url, from, collapse: "month" }),
     }),
   audit: (url: string, as_of: string, acquired_at: string) =>
-    call<{ audit_id: string; preview: Clause[] }>("/api/audit", {
+    call<{ audit_id: string; preview: Clause[]; acquired_at?: string; keenable_cost_usd?: string; clauses_total?: number }>("/api/audit", {
       method: "POST",
       body: JSON.stringify({ url, as_of, acquired_at }),
     }),

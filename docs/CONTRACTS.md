@@ -61,7 +61,7 @@ export type Audit = {
 | Method and path | Request | Response | Handler in |
 |---|---|---|---|
 | `POST /api/versions` | `{ url, from?, to?, collapse?: "week" \| "month" }` | `{ url, versions: Version[] }` | `agent/` |
-| `POST /api/audit` | `{ url, as_of, acquired_at }` | `{ audit_id, preview: Clause[] }` | `agent/` |
+| `POST /api/audit` | `{ url, as_of, acquired_at }` | `{ audit_id, preview: Clause[], acquired_at, keenable_cost_usd, clauses_total }` | `agent/` |
 | `POST /api/checkout` | `{ audit_id, url, as_of, plan: Plan }` | `{ checkout_url }` | `payments/` |
 | `POST /api/webhooks/creem` | CREEM event, raw body, header `creem-signature` | `200`; on `checkout.completed` stores `audit_id -> license_key` | `payments/` |
 | `POST /api/seal` | `{ audit_id, license_key, bundle: Bundle }` | `{ instance_id, hash }` | `payments/` |

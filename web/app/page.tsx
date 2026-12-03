@@ -36,6 +36,7 @@ function AuditFlow() {
   const [elapsed, setElapsed] = useState(0);
   const [auditId, setAuditId] = useState<string | null>(null);
   const [preview, setPreview] = useState<Clause[]>([]);
+  const [previewMeta, setPreviewMeta] = useState<{ acquired_at?: string; keenable_cost_usd?: string; clauses_total?: number; seconds: number } | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
   const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +88,7 @@ function AuditFlow() {
       const r = await api.audit(url, asOfIso, picked.acquired_at);
       setAuditId(r.audit_id);
       setPreview(r.preview);
+      setPreviewMeta({ acquired_at: r.acquired_at, keenable_cost_usd: r.keenable_cost_usd, clauses_total: r.clauses_total, seconds: (Date.now() - t0) / 1000 });
       setPhase("preview");
     } catch (e) {
       fail(e);
@@ -239,8 +241,24 @@ function AuditFlow() {
 
       {(phase === "preview" || phase === "paying") && (
         <section className="card">
-          <h2>Free preview: first {preview.length} changes</h2>
-          <Clauses clauses={preview} beforeLabel={picked ? fmtDate(picked.acquired_at) : "Then"} afterLabel="Today" />
+          <h2>
+            Free preview: {preview.length}
+            {previewMeta?.clauses_total ? ` of ${previewMeta.clauses_total}` : ""} changes
+          </h2>
+          {previewMeta?.keenable_cost_usd !== undefined && (() => {
+            const e = unitEconomics(Number(previewMeta.keenable_cost_usd) || 0, 0);
+            return (
+              <div className="ticker">
+                <span>This audit: {previewMeta.seconds.toFixed(1)} s</span>
+                <span>Keenable ${e.keenable.toFixed(3)}</span>
+                <span>CREEM fee ${e.creem.toFixed(2)}</span>
+                <span>Price ${e.price.toFixed(2)}</span>
+                <strong>Gross margin {(e.margin * 100).toFixed(1)}%</strong>
+                <span className="muted">LLM cost not included</span>
+              </div>
+            );
+          })()}
+          <Clauses clauses={preview} beforeLabel={fmtDate(previewMeta?.acquired_at ?? picked?.acquired_at ?? asOfIso)} afterLabel="Today" />
           <div className="paywall">
             <div>
               <strong>Certified dossier</strong>
