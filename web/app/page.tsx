@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { showUnderTheHood } from "./lib/flags";
 
 // Landing page for paralegal and litigation-support teams.
 // Every claim here must match what the demo at /demo actually does.
@@ -9,14 +10,14 @@ const FLOW = [
     who: "Keenable Time Machine",
     title: "Find the page as it was",
     body: "List every saved copy of the URL, then read the one closest to the date that matters, e.g. the day your client signed.",
-    proof: "Request ids and session kept as chain of custody",
+    proof: "Request ids kept in the dossier",
   },
   {
     n: "02",
     who: "Keenable",
     title: "Read it as it is today",
     body: "A fresh read of the live page, never from cache, so the comparison is between two dated sources, not a screenshot.",
-    proof: "max_age_hours: 0",
+    proof: "Fresh read, not cached",
   },
   {
     n: "03",
@@ -53,10 +54,11 @@ const CREEM = [
   ["Activations = the pack", "The $99 pack is one key with 5 activations. Each seal spends one. No ledger of our own to trust."],
   ["Agents can buy on their own", "A buyer agent seals dossiers from the pack with no human in the loop. When the pack is spent it gets HTTP 402 and a checkout link, and a person tops it up."],
   ["Signed webhook", "Payment confirmation arrives HMAC-signed. An unsigned call is refused with 401."],
-  ["Merchant of Record", "CREEM handles VAT, invoices, refunds and chargebacks for every sale, so a two-person firm can sell this in the EU on day one."],
+  ["Merchant of Record", "CREEM handles VAT, invoices, refunds and chargebacks for every sale, so a four-person startup can sell this in the EU on day one."],
 ];
 
 export default function Landing() {
+  const hood = showUnderTheHood();
   return (
     <div className="page landing">
       <section className="land-top">
@@ -69,7 +71,7 @@ export default function Landing() {
         </h1>
         <p className="lede">
           AsItWas pulls a dated copy of a web page from Keenable&apos;s archive, compares it with today&apos;s page clause by
-          clause, and seals the result with a CREEM license key so anyone can check it was not edited afterwards.
+          clause, and seals the result with a CREEM license key so anyone can check the dossier was not edited after sealing.
           About a minute, not an afternoon.
         </p>
         <div className="buy">
@@ -156,37 +158,6 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="card">
-        <h2>What CREEM does here, beyond taking the payment</h2>
-        <div className="creem-grid">
-          {CREEM.map(([t, d]) => (
-            <div key={t}>
-              <strong>{t}</strong>
-              <p>{d}</p>
-            </div>
-          ))}
-        </div>
-        <p className="muted">
-          Tested on our hosted build on 3 December 2026, in CREEM test mode: the buyer agent sealed 4 dossiers at about
-          7 seconds each, then received 402 with a checkout link for a new pack.
-        </p>
-      </section>
-
-      <section className="card">
-        <h2>Pricing</h2>
-        <div className="when">
-          <div>
-            <strong>$29 · one dossier</strong>
-            <p>One page, one past date, compared with today and sealed.</p>
-          </div>
-          <div>
-            <strong>$99 · five dossiers</strong>
-            <p>One license key with 5 seals. Usable by your team or by an agent.</p>
-          </div>
-        </div>
-        <p className="muted">Archive reads cost us about $0.012 per dossier. Prices before VAT, which CREEM collects.</p>
-      </section>
-
       <section className="card limits">
         <h2>What the seal proves, and what it does not</h2>
         <ul>
@@ -203,6 +174,70 @@ export default function Landing() {
             our roadmap. This is not legal advice.
           </li>
         </ul>
+      </section>
+
+      <section className="card">
+        <h2>What CREEM does here, beyond taking the payment</h2>
+        <div className="creem-grid">
+          {CREEM.map(([t, d]) => (
+            <div key={t}>
+              <strong>{t}</strong>
+              <p>{d}</p>
+            </div>
+          ))}
+        </div>
+        {hood && (
+          <p className="muted">
+            Every use with its API call, code and proof: <Link href="/creem">how we use CREEM</Link> ·{" "}
+            <Link href="/keenable">how we use Keenable</Link>
+          </p>
+        )}
+      </section>
+
+      <section id="pricing" className="pricing">
+        <h2 className="section-title">Pricing</h2>
+        <div className="price-cards">
+          <article className="price-card">
+            <p className="label">Single dossier</p>
+            <p className="price">
+              $29<span>/ dossier</span>
+            </p>
+            <p className="price-sub">One page, one past date, compared with today and sealed.</p>
+            <Link className="ghost" href="/demo">
+              Start with one
+            </Link>
+          </article>
+          <article className="price-card best">
+            <span className="price-flag">Save 32%</span>
+            <p className="label">Pack of 5</p>
+            <p className="price">
+              $99<span>/ 5 dossiers</span>
+            </p>
+            <p className="price-sub">$19.80 per dossier. One license key with 5 seals, for your team or an agent.</p>
+            <Link className="primary" href="/demo">
+              Get the pack
+            </Link>
+          </article>
+        </div>
+        <table className="price-table">
+          <thead>
+            <tr>
+              <th scope="col">Compare</th>
+              <th scope="col">Single</th>
+              <th scope="col">Pack of 5</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Sealed dossiers</th><td>1</td><td>5</td></tr>
+            <tr><th scope="row">Price per dossier</th><td>$29</td><td>$19.80</td></tr>
+            <tr><th scope="row">Free preview before paying</th><td>✓</td><td>✓</td></tr>
+            <tr><th scope="row">Clause diff, quotes checked word for word</th><td>✓</td><td>✓</td></tr>
+            <tr><th scope="row">CREEM seal, public verify and QR</th><td>✓</td><td>✓</td></tr>
+            <tr><th scope="row">Usable by an AI agent through the API</th><td>—</td><td>✓ (402 when spent)</td></tr>
+            <tr><th scope="row">Seals left, counted by CREEM</th><td>—</td><td>✓</td></tr>
+          </tbody>
+        </table>
+        <p className="muted">Prices before VAT. CREEM, the seller of record, adds VAT where due and issues the invoice. Test mode in this demo.</p>
       </section>
 
       <section className="cta">

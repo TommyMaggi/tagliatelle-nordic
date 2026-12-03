@@ -4,6 +4,7 @@ import Link from "next/link";
 import "./globals.css";
 import ControlsDrawer from "./components/ControlsDrawer";
 import NavLinks from "./components/NavLinks";
+import { showUnderTheHood } from "./lib/flags";
 import { AsItWasLogo } from "./components/AsItWasLogo";
 
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -23,13 +24,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AsItWasLogo />
           </Link>
           <nav>
-            <NavLinks />
+            <NavLinks hood={showUnderTheHood()} />
             <ControlsDrawer />
           </nav>
         </header>
         <main>{children}</main>
         <footer className="foot">
-          Snapshots by Keenable Time Machine · Payments and license keys by CREEM (test mode) · AI comparison of the two versions
+          Archive: Keenable Time Machine · Payments and seals: CREEM (test mode) · AI comparison, quotes checked word for word ·{" "}
+          <Link href="/compliance">Compliance</Link> · Not legal advice
         </footer>
       </body>
     </html>
