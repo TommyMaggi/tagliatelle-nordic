@@ -60,6 +60,8 @@ export default function ControlsDrawer() {
       </button>
       {open &&
         createPortal(
+        <>
+        <div className="scrim" onClick={() => setOpen(false)} />
         <aside id="controls-drawer" className="drawer" role="dialog" aria-label="Security controls">
           <div className="drawer-head">
             <h2>Security controls</h2>
@@ -84,13 +86,15 @@ export default function ControlsDrawer() {
               </ul>
               <div className="chain">
                 <span className={`dot ${posture.audit_log.chain_valid ? "on" : "off"}`} />
-                Tamper-evident audit log: {posture.audit_log.events} events, chain{" "}
-                {posture.audit_log.chain_valid ? "intact" : "BROKEN"}
-                <code>{posture.audit_log.head_hash.slice(0, 16)}…</code>
+                <span>
+                  Tamper-evident audit log: {posture.audit_log.events} events, chain{" "}
+                  {posture.audit_log.chain_valid ? "intact" : "BROKEN"} <code>{posture.audit_log.head_hash.slice(0, 16)}…</code>
+                </span>
               </div>
             </>
           )}
-        </aside>,
+        </aside>
+        </>,
           document.body,
         )}
     </>
