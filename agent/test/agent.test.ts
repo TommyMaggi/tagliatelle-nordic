@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { checkClauses, comparePassages } from "../diff.ts";
 import { assertPublicUrl, createAudit, getAudit, getVersions } from "../index.ts";
-import { withoutLocale } from "../older.ts";
+import { similarAddress, withoutLocale } from "../older.ts";
 import { getProgress } from "../progress.ts";
 
 const PAST = "# Refunds\nYou can ask for a refund within 30 days. Support is free.\nFee: 2.9% per sale.";
@@ -234,4 +234,41 @@ test("the progress shows only steps that are really finished", async () => {
   });
   assert.ok(during.includes("snapshot") && during.includes("today") && !during.includes("diff"), during.join());
   assert.deepEqual(getProgress(input.url, input.acquired_at), []); // cleared at the end
+});
+
+test("a renamed page is suggested when it is the same kind of document, never another kind", () => {
+  const yes = (from: string, to: string) => assert.ok(similarAddress(from, to) > 0, `${from} -> ${to}`);
+  const no = (from: string, to: string) => assert.equal(similarAddress(from, to), 0, `${from} -> ${to}`);
+  // Same words at another address (the rule before renames were handled).
+  yes("https://zoom.us/terms", "https://explore.zoom.us/en/terms/");
+  // Renamed terms pages.
+  yes("https://www.anthropic.com/legal/consumer-terms", "https://www.anthropic.com/legal/terms-of-service");
+  yes("https://www.anthropic.com/legal/consumer-terms", "https://www.anthropic.com/terms-and-conditions");
+  yes("https://www.spotify.com/us/legal/end-user-agreement/", "https://www.spotify.com/legal/terms-and-conditions/");
+  yes("https://example.com/tos", "https://example.com/legal/user-agreement");
+  // Renamed pricing and privacy pages.
+  yes("https://slack.com/pricing", "https://slack.com/plans");
+  yes("https://example.com/privacy-notice", "https://example.com/legal/privacy-policy");
+  // Another kind of document is another document.
+  no("https://www.anthropic.com/legal/consumer-terms", "https://www.anthropic.com/legal/privacy");
+  no("https://example.com/terms", "https://example.com/terms-and-privacy");
+  no("https://slack.com/pricing", "https://slack.com/terms");
+  // A renamed page stays on the same site; the same words on a subdomain still count (Zoom).
+  no("https://openai.com/policies/row-terms-of-use/", "https://discuss.openai.com/tos");
+  yes("https://openai.com/policies/row-terms-of-use/", "https://openai.com/terms");
+  // Generic words alone never match.
+  no("https://example.com/legal/consumer-terms", "https://example.com/consumer-products");
+  no("https://example.com/user-agreement", "https://example.com/user-guide");
+  // An address with no known kind keeps the old rule: every word must be there.
+  yes("https://example.com/blog/launch-notes", "https://example.com/news/launch-notes");
+  no("https://example.com/blog/launch-notes", "https://example.com/blog/launch");
+  // A closer match ranks higher.
+  assert.ok(
+    similarAddress("https://a.com/consumer-terms", "https://a.com/consumer-terms-2023") >
+      similarAddress("https://a.com/consumer-terms", "https://a.com/terms-of-service"),
+  );
+  assert.ok(
+    similarAddress("https://a.com/consumer-terms", "https://a.com/terms-of-service") >
+      similarAddress("https://a.com/consumer-terms", "https://a.com/user-agreement"),
+  );
 });
