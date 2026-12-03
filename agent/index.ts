@@ -1,7 +1,7 @@
 // What web/app/api/ mounts. Functions throw AgentError { status, code, message }.
 import { randomUUID } from "node:crypto";
 import type { Audit, Bundle, Clause, Version } from "../shared/types.ts";
-import { checkClauses, comparePassages } from "./diff.ts";
+import { checkClauses, comparePassages, looksDamaged } from "./diff.ts";
 import { AgentError } from "./errors.ts";
 import { KeenableSession } from "./keenable.ts";
 import { explainChanges } from "./llm.ts";
@@ -24,6 +24,20 @@ export async function getVersions(q: {
   return { url: q.url, versions: await new KeenableSession(newId("ver_")).versions(q) };
 }
 
+const incomplete = (which: string) =>
+  new AgentError(422, "page_text_incomplete", `The ${which} page could not be read completely, so we did not compare it`);
+
+/** Three more reads in parallel; keeps the longest complete one. */
+async function readAgain(keenable: KeenableSession, url: string, pastText: string) {
+  const reads = await Promise.allSettled([1, 2, 3].map(() => keenable.fetchLive(url)));
+  const complete = reads
+    .flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))
+    .filter((p) => !looksDamaged(p.text, pastText))
+    .sort((x, y) => y.text.length - x.text.length);
+  if (!complete[0]) throw incomplete("live");
+  return complete[0];
+}
+
 /** POST /api/audit. `acquired_at` must come from getVersions. */
 export async function createAudit(
   q: { url: string; as_of: string; acquired_at: string },
@@ -39,7 +53,9 @@ export async function createAudit(
   const audit_id = newId("aud_");
   const keenable = new KeenableSession(audit_id);
 
-  const [past, live] = await Promise.all([keenable.fetchPast(q.url, q.acquired_at), keenable.fetchLive(q.url)]);
+  const [past, firstRead] = await Promise.all([keenable.fetchPast(q.url, q.acquired_at), keenable.fetchLive(q.url)]);
+  if (looksDamaged(past.text)) throw incomplete("saved");
+  const live = looksDamaged(firstRead.text, past.text) ? await readAgain(keenable, q.url, past.text) : firstRead;
 
   const context = keenable
     .searchPast(`${past.title ?? hostname} changes announcement`, hostname.replace(/^www\./, ""), past.acquired_at)
