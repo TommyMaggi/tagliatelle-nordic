@@ -15,6 +15,7 @@ Tick a box only after a real command proved it, and write the command or PR next
   - [x] Controls drawer and demo pages, checked 2026-12-03 on the boat URL (Giorgio): **Security controls** opens the drawer with the live controls and an intact
     chain, no console errors; `curl <boat URL>/api/compliance/posture` 200; `curl -X POST <boat URL>/api/versions` with `from` 2019-01-01 200 for Notion pricing
     (25 copies, 19 May 2024 picked in the UI) and OpenAI terms (12 copies). Compare and seal on these two pages: the M2 and buyer-agent runs above.
-- [ ] **M4, optional gate at T+5h, only if M0-M3 are green:** 15 minutes on Verda Inference behind `LLM_PROVIDER=verda`; keep it only if quotes stay exact and latency is lower.
+- [x] **M4 done:** Verda tested on boat (~13:55, 6 audits with deepseek-4-1-flash-1017): quotes exact and 3-4x faster, but the order of the first Notion change was not stable, so Claude stays the stage engine.
+  Original gate: **M4, optional gate at T+5h, only if M0-M3 are green:** 15 minutes on Verda Inference behind `LLM_PROVIDER=verda`; keep it only if quotes stay exact and latency is lower.
 
 Rules: Claude is the primary LLM. No silent mocks in the demo. In the pitch we say "SOC 2 and ISO 27001-aligned controls", never "certified".
