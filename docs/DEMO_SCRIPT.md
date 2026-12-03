@@ -21,6 +21,10 @@ Every case below was checked on the live Keenable Time Machine API on 3 Dec 2026
 | 1:20–1:28 | Click **Check this seal**, then **Try a tampered copy**. "Anyone can verify it. Change one word and it turns red." | `/verify` green, then red |
 | 1:28–1:40 | "Keenable costs about one cent per dossier, CREEM 3.9% plus 40 cents: about 92 to 95% gross margin after CREEM's fee and VAT. Legal, procurement and M&A teams buy single dossiers at $29 or packs of 5 at $99." | Ticker |
 
+QR code: on the boat URL the sealed dossier shows a QR that opens `/verify` with the seal id. Invite one judge to
+scan it and press **Try a tampered copy** on their phone. On the laptop fallback do not offer the scan: phones cannot
+reach the laptop on the venue Wi-Fi (Andrea, 3 Dec).
+
 If the payment step is slow: switch to tab 2 (sealed Notion dossier) and go straight to **Check this seal**.
 
 ## Why not Adobe live
