@@ -10,8 +10,10 @@ Owner: Giorgio (issue #3). TypeScript with no dependencies: Node 22.6+ runs the 
 2. **Checkout**: `POST /api/checkout {audit_id, url, as_of, plan}` returns `checkout_url`. `audit_id` travels as `request_id` and in `metadata`.
 3. **Webhook**: `POST /api/webhooks/creem` checks `creem-signature` (HMAC-SHA256 of the raw body), dedupes on the event id
    (CREEM retries), and on `checkout.completed` stores `audit_id -> license key` (from `object.license_keys[0].key`).
-4. **Seal**: `POST /api/seal {audit_id, license_key, bundle}` activates the License Key with
-   `instance_name = "sha256:" + SHA-256(canonical JSON of the bundle)`. The fingerprint now lives on CREEM's servers.
+4. **Seal**: `POST /api/seal {audit_id, license_key}` reads the bundle the server stored in
+   `data/audits/<audit_id>.json` (field `bundle`, written by `agent/`; a bundle in the request is ignored, so nobody
+   can seal invented text) and activates the License Key with
+   `instance_name = "sha256:" + SHA-256(canonical JSON of that bundle)`. `409 bundle_not_ready` if agent/ has not stored it yet. The fingerprint now lives on CREEM's servers.
    A pack key (or a buyer agent's pack) seals new audits; CREEM enforces the limit and we answer
    `402 {error: "no_activations_left"}` when it is used up. `402 not_paid` without a key, `403` for a key of another audit.
 5. **Verify** (public, no CREEM key in the browser): `POST /api/verify {license_key, instance_id, bundle?}`

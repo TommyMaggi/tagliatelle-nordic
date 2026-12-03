@@ -20,6 +20,8 @@ export interface PaymentsStore {
   getPaidAudit(auditId: string): Promise<PaidAudit | undefined>;
   /** Any audit paid with this key (pack keys are shared by up to 5 audits). */
   findByLicenseKey(licenseKey: string): Promise<PaidAudit | undefined>;
+  /** The dossier bundle built by the server (agent/), the only thing seal will hash. */
+  getBundle(auditId: string): Promise<unknown | undefined>;
 }
 
 interface State {
@@ -45,6 +47,10 @@ export class MemoryStore implements PaymentsStore {
   }
   async findByLicenseKey(licenseKey: string): Promise<PaidAudit | undefined> {
     return Object.values(this.state.audits).find((a) => a.licenseKey === licenseKey);
+  }
+  bundles = new Map<string, unknown>(); // tests and demos: what agent/ would have stored
+  async getBundle(auditId: string): Promise<unknown | undefined> {
+    return this.bundles.get(auditId);
   }
 }
 

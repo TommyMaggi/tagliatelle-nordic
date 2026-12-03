@@ -2,8 +2,10 @@
 //   POST /api/checkout        {audit_id, url, as_of, plan}            -> {checkout_id, checkout_url}
 //   POST /api/webhooks/creem  raw body + creem-signature              -> 200 (records paid audit + license key)
 //   GET  /api/payments/status?audit_id=...                            -> {paid, plan, license_key?, sealed?}
-//   POST /api/seal            {audit_id, license_key, bundle}         -> {instance_id, hash, license_key}
-//                             402 {error:"not_paid"|"no_activations_left"}, 403 if the key belongs to another paid audit
+//   POST /api/seal            {audit_id, license_key}                 -> {instance_id, hash, license_key}
+//                             seals the bundle stored server-side in data/audits/<audit_id>.json (a bundle in the
+//                             request is ignored); 409 bundle_not_ready, 402 not_paid | no_activations_left,
+//                             403 if the key belongs to another paid audit
 //   POST /api/verify          {license_key, instance_id, bundle?}     -> VerifyResult
 import { CreemError, type CreemClient } from "./creem.ts";
 import { isPlan, PLANS } from "./products.ts";
@@ -108,9 +110,11 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
 
   async function seal(req: Request): Promise<Response> {
     const b = await readJson(req);
-    if (!b || !AUDIT_ID.test(String(b.audit_id ?? "")) || b.bundle === undefined) {
-      return json(400, { error: "audit_id and bundle required" });
-    }
+    if (!b || !AUDIT_ID.test(String(b.audit_id ?? ""))) return json(400, { error: "audit_id required" });
+    // The sealed bundle is ALWAYS the one the server built and stored (agent/ writes it), never one sent by the
+    // caller: otherwise anyone with a valid key could seal invented text and /verify would show it green.
+    const bundle = await deps.store.getBundle(b.audit_id);
+    if (bundle === undefined || bundle === null) return json(409, { error: "bundle_not_ready" });
     const givenKey = typeof b.license_key === "string" && b.license_key.length <= 200 ? b.license_key : undefined;
     let a = await deps.store.getPaidAudit(b.audit_id);
     if (a && givenKey && givenKey !== a.licenseKey) return json(403, { error: "license_key does not belong to this audit" });
@@ -128,7 +132,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     }
     if (!a) return json(402, { error: "not_paid" });
     try {
-      const s = await sealDossier(deps.creem, a.licenseKey, b.bundle);
+      const s = await sealDossier(deps.creem, a.licenseKey, bundle);
       a.sealed = { instanceId: s.instanceId, hash: s.hash, sealedAt: new Date().toISOString() };
       await deps.store.savePaidAudit(a);
       return json(200, {

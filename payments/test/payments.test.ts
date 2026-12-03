@@ -115,18 +115,23 @@ test("webhook: rejects bad signature, records paid audit once, ignores duplicate
 });
 
 test("seal then verify: green on the original bundle, red when one character changes", async () => {
-  const { h, licenses } = setup();
+  const { h, licenses, store } = setup();
   licenses.set("KEY-1", { limit: 1, instances: [] });
+  store.bundles.set("aud_1", BUNDLE);
   const raw = completedEvent("evt_1", "aud_1", "KEY-1");
   await h.webhook(post("/api/webhooks/creem", raw, { "creem-signature": signBody(raw, SECRET) }));
 
-  assert.equal((await h.seal(post("/api/seal", { audit_id: "nope", bundle: BUNDLE }))).status, 402);
-  const sealed = await (await h.seal(post("/api/seal", { audit_id: "aud_1", bundle: BUNDLE }))).json();
+  store.bundles.set("nope", BUNDLE);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "nope" }))).status, 402);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "no_bundle_yet", license_key: "KEY-1" }))).status, 409);
+  // a bundle sent by the caller is ignored: the server seals what agent/ stored
+  const forged = { ...BUNDLE, diff: [{ clause: "7.2", before: "30 days", after: "90 days" }] };
+  const sealed = await (await h.seal(post("/api/seal", { audit_id: "aud_1", license_key: "KEY-1", bundle: forged }))).json();
   assert.equal(sealed.hash, bundleHash(BUNDLE));
   assert.ok(sealed.instance_id);
 
   // sealing twice returns the same seal, no second activation
-  const again = await (await h.seal(post("/api/seal", { audit_id: "aud_1", bundle: BUNDLE }))).json();
+  const again = await (await h.seal(post("/api/seal", { audit_id: "aud_1" }))).json();
   assert.equal(again.already, true);
   assert.equal(licenses.get("KEY-1")!.instances.length, 1);
 
@@ -146,27 +151,29 @@ test("seal then verify: green on the original bundle, red when one character cha
 });
 
 test("pack5 key seals up to 5 different audits, then refuses", async () => {
-  const { h, licenses } = setup();
+  const { h, licenses, store } = setup();
   licenses.set("PACK", { limit: 5, instances: [] });
+  for (let i = 0; i < 6; i++) store.bundles.set(`aud_p${i}`, { ...BUNDLE, n: i });
+  for (const id of ["aud_s", "aud_other", "aud_x", "aud_y"]) store.bundles.set(id, BUNDLE);
   const raw = completedEvent("evt_p", "aud_p0", "PACK", "pack5");
   await h.webhook(post("/api/webhooks/creem", raw, { "creem-signature": signBody(raw, SECRET) }));
   for (let i = 0; i < 5; i++) {
-    const r = await h.seal(post("/api/seal", { audit_id: `aud_p${i}`, license_key: "PACK", bundle: { ...BUNDLE, n: i } }));
+    const r = await h.seal(post("/api/seal", { audit_id: `aud_p${i}`, license_key: "PACK" }));
     assert.equal(r.status, 200, `seal ${i}`);
   }
-  const sixth = await h.seal(post("/api/seal", { audit_id: "aud_p5", license_key: "PACK", bundle: { ...BUNDLE, n: 5 } }));
+  const sixth = await h.seal(post("/api/seal", { audit_id: "aud_p5", license_key: "PACK" }));
   assert.equal(sixth.status, 402);
   assert.equal((await sixth.json()).error, "no_activations_left");
   // a single key used up on its audit cannot seal another one (CREEM refuses the 2nd activation)
   licenses.set("ONE", { limit: 1, instances: [] });
   const raw2 = completedEvent("evt_s", "aud_s", "ONE", "single");
   await h.webhook(post("/api/webhooks/creem", raw2, { "creem-signature": signBody(raw2, SECRET) }));
-  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_s", license_key: "ONE", bundle: BUNDLE }))).status, 200);
-  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_other", license_key: "ONE", bundle: BUNDLE }))).status, 402);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_s", license_key: "ONE" }))).status, 200);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_other", license_key: "ONE" }))).status, 402);
   // a key that belongs to another paid audit is refused, and an unknown key too
-  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_s", license_key: "PACK", bundle: BUNDLE }))).status, 403);
-  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_x", license_key: "NOPE", bundle: BUNDLE }))).status, 403);
-  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_y", bundle: BUNDLE }))).status, 402);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_s", license_key: "PACK" }))).status, 403);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_x", license_key: "NOPE" }))).status, 403);
+  assert.equal((await h.seal(post("/api/seal", { audit_id: "aud_y" }))).status, 402);
 });
 
 test("AuditFileStore mirrors paid/sealed into the shared audit file and keeps agent fields", async () => {
@@ -190,4 +197,8 @@ test("AuditFileStore mirrors paid/sealed into the shared audit file and keeps ag
   assert.deepEqual([audit.status, audit.instance_id, audit.sha256], ["sealed", "ins_1", "abc"]);
   assert.equal((await s.findByLicenseKey("K"))?.auditId, "aud_1");
   assert.equal(await s.getPaidAudit("../etc"), undefined);
+  assert.equal(await s.getBundle("aud_1"), undefined); // agent/ has not written the bundle yet
+  writeFileSync(join(dir, "audits", "aud_2.json"), JSON.stringify({ audit_id: "aud_2", bundle: { url: "u" } }));
+  assert.deepEqual(await s.getBundle("aud_2"), { url: "u" });
+  assert.equal(await s.getBundle("../x"), undefined);
 });

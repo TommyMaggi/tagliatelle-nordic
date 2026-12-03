@@ -61,6 +61,12 @@ export class AuditFileStore implements PaymentsStore {
     return readJson<PaidAudit>(join(this.paymentsDir, `${auditId}.json`));
   }
 
+  async getBundle(auditId: string): Promise<unknown | undefined> {
+    if (!SAFE_ID.test(auditId)) return undefined;
+    const audit = readJson<{ bundle?: unknown }>(join(this.auditsDir, `${auditId}.json`));
+    return audit?.bundle ?? undefined;
+  }
+
   async findByLicenseKey(licenseKey: string): Promise<PaidAudit | undefined> {
     for (const f of readdirSync(this.paymentsDir)) {
       if (!f.endsWith(".json") || f.startsWith("_")) continue;
