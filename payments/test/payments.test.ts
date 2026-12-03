@@ -285,3 +285,25 @@ test("seal never returns the full key to a caller who only knows the audit id", 
   const v = await (await h.verify(post("/api/verify", { license_key: first.license_key_hint, instance_id: first.instance_id, bundle: BUNDLE }))).json();
   assert.equal(v.status, "valid");
 });
+
+test("review fixes: late webhook keeps the seal, double click seals once, wrong instance is not valid", async () => {
+  const { h, licenses, store, checkouts } = setup();
+  licenses.set("PK", { limit: 5, instances: [] });
+  store.bundles.set("aud_r", BUNDLE);
+  const co = await (await h.checkout(post("/api/checkout", { audit_id: "aud_r", plan: "pack5" }))).json();
+  Object.assign(checkouts.get(co.checkout_id)!, { status: "completed", license_keys: [{ key: "PK" }] });
+  // two seals at once (double click): only one CREEM activation
+  const [s1, s2] = await Promise.all([h.seal(post("/api/seal", { audit_id: "aud_r" })), h.seal(post("/api/seal", { audit_id: "aud_r" }))]);
+  const [j1, j2] = [await s1.json(), await s2.json()];
+  assert.equal(licenses.get("PK")!.instances.length, 1);
+  assert.equal(j1.instance_id, j2.instance_id);
+  // the signed webhook arrives late: the seal must survive
+  const raw = completedEvent("evt_late", "aud_r", "PK", "pack5");
+  await h.webhook(post("/api/webhooks/creem", raw, { "creem-signature": signBody(raw, SECRET) }));
+  assert.equal((await store.getPaidAudit("aud_r"))?.sealed?.instanceId, j1.instance_id);
+  // a second activation of the same key must not make a random instance id look valid
+  store.bundles.set("aud_r2", BUNDLE);
+  await h.seal(post("/api/seal", { audit_id: "aud_r2", license_key: "PK" }));
+  const v = await (await h.verify(post("/api/verify", { license_key: "PK", instance_id: "ins_does_not_exist", bundle: BUNDLE }))).json();
+  assert.equal(v.valid, false);
+});

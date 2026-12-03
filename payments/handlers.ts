@@ -107,6 +107,12 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       log("checkout.completed without audit_id or license key", { checkout: c.checkoutId });
       return json(200, { ok: true, warning: "missing audit_id or license key" });
     }
+    const existing = await deps.store.getPaidAudit(auditId);
+    if (existing) {
+      // Already recorded by the checkout poll (and maybe sealed): never overwrite, or the seal would be lost.
+      log("webhook for an audit already paid", { auditId, sealed: !!existing.sealed });
+      return json(200, { ok: true, already: true });
+    }
     await deps.store.savePaidAudit({
       auditId,
       plan,
@@ -121,15 +127,15 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
   // Fallback when the signed webhook has not arrived: ask CREEM about the checkout we opened for this audit.
   // Same result as the webhook (paid audit + license key), read from CREEM's API with our secret key.
   const lastPoll = new Map<string, number>();
-  async function reconcile(auditId: string): Promise<PaidAudit | undefined> {
+  async function reconcile(auditId: string, force = false): Promise<PaidAudit | undefined> {
     const pending = await deps.store.getPendingCheckout(auditId);
     if (!pending) return undefined;
     const now = Date.now();
-    if (now - (lastPoll.get(auditId) ?? 0) < 1000) return undefined; // the UI polls every 1.5 s
+    if (!force && now - (lastPoll.get(auditId) ?? 0) < 1000) return undefined; // the UI polls every 1.5 s
     lastPoll.set(auditId, now);
     try {
       const co = await deps.creem.getCheckout(pending.checkoutId);
-      if (co.status !== "completed") return undefined;
+      if (!co || typeof co !== "object" || co.status !== "completed") return undefined;
       if (co.request_id && co.request_id !== auditId) return undefined;
       const key = licenseKeysOfCheckout(co)[0];
       if (!key) {
@@ -164,7 +170,26 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     return json(200, { paid: true, plan: a.plan, license_key_hint: `…${a.licenseKey.slice(-4)}`, sealed: a.sealed ?? null, ...(via ? { via } : {}) });
   }
 
+  // One seal at a time per audit: two clicks (or two tabs) must not activate the key twice.
+  const sealing = new Map<string, Promise<Response>>();
   async function seal(req: Request): Promise<Response> {
+    const b = await readJson(req.clone());
+    const id = String(b?.audit_id ?? "");
+    const running = sealing.get(id);
+    if (running) {
+      await running.catch(() => {});
+      return sealOnce(req); // sees the finished seal and answers already: true
+    }
+    const p = sealOnce(req);
+    sealing.set(id, p);
+    try {
+      return await p;
+    } finally {
+      sealing.delete(id);
+    }
+  }
+
+  async function sealOnce(req: Request): Promise<Response> {
     const b = await readJson(req);
     if (!b || !AUDIT_ID.test(String(b.audit_id ?? ""))) return json(400, { error: "audit_id required" });
     // The sealed bundle is ALWAYS the one the server built and stored (agent/ writes it), never one sent by the
@@ -172,7 +197,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     const bundle = await deps.store.getBundle(b.audit_id);
     if (bundle === undefined || bundle === null) return json(409, { error: "bundle_not_ready" });
     const givenKey = typeof b.license_key === "string" && b.license_key.length <= 200 ? b.license_key : undefined;
-    let a: PaidAudit | undefined = (await deps.store.getPaidAudit(b.audit_id)) ?? (givenKey ? undefined : await reconcile(b.audit_id));
+    let a: PaidAudit | undefined = (await deps.store.getPaidAudit(b.audit_id)) ?? (givenKey ? undefined : await reconcile(b.audit_id, true));
     if (a && givenKey && givenKey !== a.licenseKey) return json(403, { error: "license_key does not belong to this audit" });
     // The full key goes back only to a caller who sent it (buyer agent). Anyone else knows just the audit id, which
     // travels in URLs, so they get the hint: a pack key would let them spend the remaining seals.
