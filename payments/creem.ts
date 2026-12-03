@@ -12,9 +12,11 @@ export interface CreemConfig {
 export class CreemError extends Error {
   status: number;
   body: unknown;
+  path: string;
   constructor(status: number, body: unknown, path: string) {
     super(`CREEM ${path} failed with ${status}`);
     this.status = status;
+    this.path = path;
     this.body = body;
   }
 }

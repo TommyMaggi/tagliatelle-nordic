@@ -30,6 +30,9 @@ function fakeCreem() {
       const co = checkouts.get(new URL(String(url)).searchParams.get("checkout_id") ?? "");
       return co ? ok(co) : err(404);
     }
+    if (path === "/v1/checkouts" && /localhost|127\.0\.0\.1/.test(String(body.success_url ?? ""))) {
+      return new Response(JSON.stringify({ status: 400, message: ["success_url must be a URL address"] }), { status: 400 });
+    }
     if (path === "/v1/checkouts") {
       const id = "ch_" + ++n;
       const co = { id, checkout_url: "https://checkout.test/" + id, status: "pending", request_id: body.request_id };
@@ -232,4 +235,13 @@ test("no webhook: status asks CREEM for the checkout, then seal works (demo with
   const co2 = await (await h.checkout(post("/api/checkout", { audit_id: "aud_other2", plan: "single" }))).json();
   Object.assign(checkouts.get(co2.checkout_id)!, { status: "completed", request_id: "someone_else", license_keys: [{ key: "KEY-NW" }] });
   assert.equal((await (await h.status(new Request("http://x/api/payments/status?audit_id=aud_other2"))).json()).paid, false);
+});
+
+test("checkout still opens when CREEM refuses a local success_url", async () => {
+  const f = fakeCreem();
+  const logs: string[] = [];
+  const h = createPaymentsHandlers({ creem: f.creem, store: new MemoryStore(), webhookSecret: SECRET, productIds: { single: "prod_s", pack5: "prod_p" }, appUrl: "http://localhost:3000", log: (m) => logs.push(m) });
+  const r = await h.checkout(post("/api/checkout", { audit_id: "aud_loc", plan: "single" }));
+  assert.equal(r.status, 200);
+  assert.ok(logs.some((l) => l.includes("without it")));
 });
