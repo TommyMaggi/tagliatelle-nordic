@@ -1,4 +1,4 @@
-// Shared types for AsOfAudit. Source of truth: docs/CONTRACTS.md (lead).
+// Shared types for AsItWas. Source of truth: docs/CONTRACTS.md (lead).
 // Change them only through the lead, with an @all post on the board.
 
 export type Version = { acquired_at: string }; // RFC 3339, from Keenable /versions

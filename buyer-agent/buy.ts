@@ -1,4 +1,4 @@
-// Buyer agent: buys and verifies an AsOfAudit dossier with no human, spending one activation of a pack5 license key.
+// Buyer agent: buys and verifies an AsItWas dossier with no human, spending one activation of a pack5 license key.
 //
 //   node --env-file=.env.local buyer-agent/buy.ts <url> [YYYY-MM-DD]
 //
