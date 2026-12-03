@@ -512,7 +512,7 @@ mark { border-radius: 1px; }
 .cta .erase-rot { color: var(--accent); font-weight: 600; }
 .cta .erase-caret { height: 1em; vertical-align: -0.15em; }
 
-.flow { align-items: start; }
+.flow { align-items: stretch; } /* side by side the cards open together, at the same height */
 .flow-step details { display: block; }
 .flow-step summary { display: grid; gap: 6px; cursor: pointer; list-style: none; padding-right: 22px; position: relative; }
 .flow-step summary::-webkit-details-marker { display: none; }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import EraseRotator from "./components/EraseRotator";
+import FlowSteps from "./components/FlowSteps";
 
 // Landing page for paralegal and litigation-support teams.
 // Every claim here must match what the demo at /demo actually does.
@@ -114,23 +115,7 @@ export default function Landing() {
 
       <section>
         <h2 className="section-title">What happens, step by step</h2>
-        <ol className="flow" aria-label="How a dossier is made">
-          {FLOW.map((s) => (
-            <li key={s.n} className={`flow-step who-${s.who === "CREEM" ? "creem" : s.who.startsWith("Keenable") ? "keenable" : "other"}`}>
-              <details>
-                <summary>
-                  <span className="flow-n">{s.n}</span>
-                  <span className="flow-who">{s.who}</span>
-                  <strong>{s.title}</strong>
-                </summary>
-                <div className="flow-more">
-                  <p>{s.body}</p>
-                  <span className="flow-proof">{s.proof}</span>
-                </div>
-              </details>
-            </li>
-          ))}
-        </ol>
+        <FlowSteps steps={FLOW} />
       </section>
 
       <section id="pricing" className="pricing">
