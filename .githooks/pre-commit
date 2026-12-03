@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Blocks commits that add .env files or strings that look like API keys.
+# Install once per clone:  git config core.hooksPath .githooks
+set -u
+
+bad=0
+pattern='sk-ant-[A-Za-z0-9_-]{20,}|creem_(test_)?[A-Za-z0-9_]{16,}|(api[_-]?key|secret|token|password)["'"'"' ]*[:=] *["'"'"'][A-Za-z0-9_./+=-]{20,}'
+
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  case "$(basename "$f")" in
+    .env.example) ;;
+    .env|.env.*) echo "pre-commit: refusing to commit $f (it is a secrets file)"; bad=1; continue ;;
+  esac
+  if git diff --cached -U0 --no-color -- "$f" | grep -E '^\+' | grep -v '^+++' | grep -qEi "$pattern"; then
+    echo "pre-commit: $f seems to contain an API key or secret"
+    bad=1
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+if [ "$bad" -ne 0 ]; then
+  echo "Move the value into .env.local and read it from the environment."
+  echo "False positive? Ask the lead, then: git commit --no-verify"
+  exit 1
+fi
+exit 0
