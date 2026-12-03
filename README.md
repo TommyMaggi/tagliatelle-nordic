@@ -12,7 +12,7 @@ Built by Team Tagliatelle at the Nordic Express Ground Hack, Helsinki, 3 Decembe
 |---|---|
 | Live app | https://box-node-0adf20c0cfe4006a-3000.on.boat.dev |
 | A sealed dossier you can check | [/verify?audit_id=aud_e3fac2915bc54f0696a9](https://box-node-0adf20c0cfe4006a-3000.on.boat.dev/verify?audit_id=aud_e3fac2915bc54f0696a9) |
-| Demo video | _to be added_ |
+| Demo video | https://youtu.be/U5OXbs2iP_w |
 
 ## Try it in two minutes, no install
 
@@ -63,7 +63,7 @@ flowchart LR
   C --> D[Diff + AI<br/>quotes checked word for word]
   D --> E[CREEM checkout<br/>$29 or pack of 5]
   E --> F[CREEM license key<br/>activated with the dossier's SHA-256]
-  F --> G[/verify + QR<br/>anyone checks it]
+  F --> G["/verify + QR<br/>anyone checks it"]
 ```
 
 1. **Find the saved copies.** Keenable Time Machine lists every date on which it captured the page. Listing is free.
