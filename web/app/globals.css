@@ -380,6 +380,10 @@ body { background: transparent; }
 .use-card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .use-tag { font-family: var(--mono-font); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); font-weight: 600; }
 .tag-proposal .use-tag { color: var(--major); }
+.use-card p.use-short { color: var(--ink); font-size: 15px; }
+.use-details summary { cursor: pointer; font-family: var(--mono-font); font-size: 12px; color: var(--accent); }
+.use-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+.use-more { display: grid; gap: 8px; margin-top: 10px; }
 .use-api { display: flex; flex-wrap: wrap; gap: 6px; }
 .use-api code { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; font-size: 12px; }
 .use-meta { display: grid; grid-template-columns: 74px 1fr; gap: 4px 10px; margin: 4px 0 0; font-size: 13px; }
@@ -443,7 +447,7 @@ ul.plain { margin: 0; padding-left: 18px; }
 .spec-row.before mark { background: #bfdbfe; }
 .spec-row.after { background: var(--raised); border-color: var(--ink); }
 .spec-row.after mark { background: #fde68a; }
-@media (max-width: 600px) { .hood { display: none; } }
+@media (max-width: 600px) { details.hood { display: none; } }
 
 /* Boxy + typewriter: bold compact headings in Space Grotesk, body text, labels, dates and metadata in JetBrains Mono */
 body { font-family: var(--mono-font); font-size: 14.5px; line-height: 1.6; }

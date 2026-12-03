@@ -6,6 +6,7 @@ import { REPO } from "../lib/flags";
 export type Use = {
   title: string;
   what: string;
+  short?: string; // one plain line; when set, the card shows it and folds the rest
   api: string[];
   code: { label: string; path: string }[];
   proof: string;
@@ -15,10 +16,8 @@ export type Use = {
 const TAG = { demo: "In the live demo", built: "Built, outside the demo path", proposal: "Proposal, not built" };
 
 export function UseCard({ u }: { u: Use }) {
-  return (
-    <article className={`use-card tag-${u.tag ?? "demo"}`}>
-      <span className="use-tag">{TAG[u.tag ?? "demo"]}</span>
-      <h3>{u.title}</h3>
+  const more = (
+    <>
       <p>{u.what}</p>
       {u.api.length > 0 && (
         <div className="use-api">
@@ -46,6 +45,23 @@ export function UseCard({ u }: { u: Use }) {
         <dt>{u.tag === "proposal" ? "Why" : "Evidence"}</dt>
         <dd>{u.proof}</dd>
       </dl>
+    </>
+  );
+  return (
+    <article className={`use-card tag-${u.tag ?? "demo"}`}>
+      <span className="use-tag">{TAG[u.tag ?? "demo"]}</span>
+      <h3>{u.title}</h3>
+      {u.short ? (
+        <>
+          <p className="use-short">{u.short}</p>
+          <details className="use-details">
+            <summary>How it works and the proof</summary>
+            <div className="use-more">{more}</div>
+          </details>
+        </>
+      ) : (
+        more
+      )}
     </article>
   );
 }

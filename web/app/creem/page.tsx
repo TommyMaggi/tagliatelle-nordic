@@ -8,6 +8,7 @@ export const metadata = { title: "How we use CREEM · AsItWas" };
 const USES: Use[] = [
   {
     title: "The license key is the seal",
+    short: "Pay, and the license key records the dossier's fingerprint inside CREEM.",
     what: "After payment we activate the buyer's license key with the dossier's SHA-256 as the instance name. The activation id CREEM returns is the seal id printed on the dossier and in the QR.",
     api: ["POST /v1/licenses/activate"],
     code: [{ label: "payments/seal.ts", path: "payments/seal.ts" }, { label: "payments/creem.ts", path: "payments/creem.ts" }],
@@ -15,6 +16,7 @@ const USES: Use[] = [
   },
   {
     title: "Anyone verifies against CREEM",
+    short: "Scan the QR: change one word and the seal turns red.",
     what: "/verify asks CREEM whether the key behind the seal is real and active, then recomputes the dossier's fingerprint and compares it with the one written into the activation.",
     api: ["POST /v1/licenses/validate"],
     code: [{ label: "payments/handlers.ts", path: "payments/handlers.ts" }, { label: "web/app/verify", path: "web/app/verify/page.tsx" }],
@@ -22,6 +24,7 @@ const USES: Use[] = [
   },
   {
     title: "Activations are the pack of 5",
+    short: "Buy 5, seal 5. CREEM does the counting.",
     what: "The $99 product is one license key with an activation limit of 5. Each seal spends one activation, so CREEM, not our database, counts what the customer has left.",
     api: ["POST /v1/products", "activation_limit: 5"],
     code: [{ label: "payments/products.ts", path: "payments/products.ts" }, { label: "payments/setup-products.ts", path: "payments/setup-products.ts" }],
@@ -29,6 +32,7 @@ const USES: Use[] = [
   },
   {
     title: "An agent buys on its own",
+    short: "An AI agent spends the pack with no human, until CREEM says stop.",
     what: "Our buyer agent holds a pack key and calls our API: it finds the copy, compares, seals and verifies with no human. When the pack is spent it gets HTTP 402 with a CREEM checkout link, and a person tops it up.",
     api: ["402 no_activations_left", "checkout_url"],
     code: [{ label: "buyer-agent/buy.ts", path: "buyer-agent/buy.ts" }],
@@ -36,6 +40,7 @@ const USES: Use[] = [
   },
   {
     title: "Checkout, confirmed two ways",
+    short: "An unsigned, fake payment notice is rejected.",
     what: "Hosted CREEM checkout for $29 or $99. We confirm the payment by asking CREEM for the checkout, and also accept CREEM's webhook, only with a valid HMAC-SHA256 signature.",
     api: ["POST /v1/checkouts", "GET /v1/checkouts", "webhook checkout.completed"],
     code: [{ label: "payments/webhook.ts", path: "payments/webhook.ts" }, { label: "payments/handlers.ts", path: "payments/handlers.ts" }],
@@ -43,6 +48,7 @@ const USES: Use[] = [
   },
   {
     title: "Merchant of Record",
+    short: "CREEM is the legal seller and handles VAT, invoices and refunds.",
     what: "CREEM is the legal seller: it collects VAT, issues invoices and handles refunds and chargebacks. We never see card data.",
     api: [],
     code: [],
@@ -53,6 +59,7 @@ const USES: Use[] = [
 const PROPOSALS: Use[] = [
   {
     title: "Agents pay per dossier with customer credits",
+    short: "Prepaid credits instead of a fixed pack.",
     what: "Instead of a pack key, an agent holds CREEM customer credits and spends one per dossier; CREEM tells us when they run out.",
     api: ["credits.granted", "credits.consumed", "customer_credits.exhausted"],
     code: [],
@@ -61,6 +68,7 @@ const PROPOSALS: Use[] = [
   },
   {
     title: "Monitoring plan as a subscription",
+    short: "Watch a page monthly, seal when its terms change.",
     what: "A monthly plan that re-checks a client's watched pages and seals a dossier whenever terms change.",
     api: ["subscription.paid"],
     code: [],
@@ -69,6 +77,7 @@ const PROPOSALS: Use[] = [
   },
   {
     title: "Metered billing for firms",
+    short: "One bill at month end for the dossiers sealed.",
     what: "Bill a firm at month end for the dossiers it sealed, with usage prices on a recurring product.",
     api: ["usage_prices"],
     code: [],
@@ -88,7 +97,7 @@ export default function CreemPage() {
             CREEM is not our checkout. <em>It is our seal.</em>
           </>
         }
-        lede="Payments, license keys, activation limits and webhooks each carry part of the product. Every card names the CREEM API it calls, the code, and the run that proves it. Test mode only."
+        lede="Payments, license keys, activation limits and webhooks each carry part of the product. Open a card to see the CREEM API it calls, the code, and the proof. Test mode only."
       />
       <div className="hood-flow" aria-label="Where CREEM sits in one dossier">
         <span>Pay</span>
