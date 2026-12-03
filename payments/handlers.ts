@@ -1,13 +1,15 @@
 // Framework-agnostic HTTP handlers (Web Request -> Response). Mount them in Next.js route handlers or in dev-server.ts.
 //   POST /api/checkout        {audit_id, url, as_of, plan}            -> {checkout_id, checkout_url}
 //   POST /api/webhooks/creem  raw body + creem-signature              -> 200 (records paid audit + license key)
-//   GET  /api/payments/status?audit_id=...                            -> {paid, plan, license_key?, sealed?}
+//   GET  /api/payments/status?audit_id=...                            -> {paid, plan, license_key?, sealed?, via?}
+//                             no webhook yet? it asks CREEM for the checkout it opened (via: "checkout_poll"),
+//                             so the demo works without a public URL or a webhook tunnel
 //   POST /api/seal            {audit_id, license_key}                 -> {instance_id, hash, license_key}
 //                             seals the bundle stored server-side in data/audits/<audit_id>.json (a bundle in the
 //                             request is ignored); 409 bundle_not_ready, 402 not_paid | no_activations_left,
 //                             403 if the key belongs to another paid audit
 //   POST /api/verify          {license_key, instance_id, bundle?}     -> VerifyResult
-import { CreemError, type CreemClient } from "./creem.ts";
+import { CreemError, licenseKeysOfCheckout, type CreemClient } from "./creem.ts";
 import { isPlan, PLANS } from "./products.ts";
 import { sealDossier, verifyDossier } from "./seal.ts";
 import type { PaymentsStore } from "./store.ts";
@@ -61,6 +63,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
         success_url: `${deps.appUrl.replace(/\/+$/, "")}/?audit_id=${encodeURIComponent(b.audit_id)}&paid=1`,
         metadata,
       });
+      await deps.store.savePendingCheckout({ auditId: b.audit_id, plan, checkoutId: co.id, createdAt: new Date().toISOString() });
       return json(200, { checkout_id: co.id, checkout_url: co.checkout_url });
     } catch (e) {
       return creemFailure(e, log);
@@ -100,12 +103,50 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     return json(200, { ok: true });
   }
 
+  // Fallback when the signed webhook has not arrived: ask CREEM about the checkout we opened for this audit.
+  // Same result as the webhook (paid audit + license key), read from CREEM's API with our secret key.
+  const lastPoll = new Map<string, number>();
+  async function reconcile(auditId: string) {
+    const pending = await deps.store.getPendingCheckout(auditId);
+    if (!pending) return undefined;
+    const now = Date.now();
+    if (now - (lastPoll.get(auditId) ?? 0) < 1000) return undefined; // the UI polls every 1.5 s
+    lastPoll.set(auditId, now);
+    try {
+      const co = await deps.creem.getCheckout(pending.checkoutId);
+      if (co.status !== "completed") return undefined;
+      if (co.request_id && co.request_id !== auditId) return undefined;
+      const key = licenseKeysOfCheckout(co)[0];
+      if (!key) {
+        log("checkout completed without a license key in GET /v1/checkouts", { checkout: pending.checkoutId });
+        return undefined;
+      }
+      const again = await deps.store.getPaidAudit(auditId); // the webhook may have landed meanwhile
+      if (again) return again;
+      const paid = { auditId, plan: pending.plan, checkoutId: pending.checkoutId, licenseKey: key, paidAt: new Date().toISOString() };
+      await deps.store.savePaidAudit(paid);
+      log("audit paid (checkout poll, no webhook)", { auditId, checkout: pending.checkoutId });
+      return paid;
+    } catch (e) {
+      if (e instanceof CreemError) {
+        log("checkout poll failed", { status: e.status });
+        return undefined;
+      }
+      throw e;
+    }
+  }
+
   async function status(req: Request): Promise<Response> {
     const auditId = new URL(req.url).searchParams.get("audit_id") ?? "";
     if (!AUDIT_ID.test(auditId)) return json(400, { error: "audit_id required" });
-    const a = await deps.store.getPaidAudit(auditId);
+    let a = await deps.store.getPaidAudit(auditId);
+    let via: string | undefined;
+    if (!a) {
+      a = await reconcile(auditId);
+      if (a) via = "checkout_poll";
+    }
     if (!a) return json(200, { paid: false });
-    return json(200, { paid: true, plan: a.plan, license_key: a.licenseKey, sealed: a.sealed ?? null });
+    return json(200, { paid: true, plan: a.plan, license_key: a.licenseKey, sealed: a.sealed ?? null, ...(via ? { via } : {}) });
   }
 
   async function seal(req: Request): Promise<Response> {
@@ -116,7 +157,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     const bundle = await deps.store.getBundle(b.audit_id);
     if (bundle === undefined || bundle === null) return json(409, { error: "bundle_not_ready" });
     const givenKey = typeof b.license_key === "string" && b.license_key.length <= 200 ? b.license_key : undefined;
-    let a = await deps.store.getPaidAudit(b.audit_id);
+    let a = (await deps.store.getPaidAudit(b.audit_id)) ?? (givenKey ? undefined : await reconcile(b.audit_id));
     if (a && givenKey && givenKey !== a.licenseKey) return json(403, { error: "license_key does not belong to this audit" });
     if (a?.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, license_key: a.licenseKey, already: true });
     if (!a && givenKey) {

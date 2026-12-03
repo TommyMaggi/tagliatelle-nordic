@@ -13,6 +13,14 @@ export interface PaidAudit {
   sealed?: { instanceId: string; hash: string; sealedAt: string };
 }
 
+/** A checkout we opened and whose webhook may not have arrived yet (no public URL, tunnel down). */
+export interface PendingCheckout {
+  auditId: string;
+  plan: Plan;
+  checkoutId: string;
+  createdAt: string;
+}
+
 export interface PaymentsStore {
   /** true if the event id was new (and is now recorded), false if already processed. */
   markEventProcessed(eventId: string): Promise<boolean>;
@@ -22,11 +30,14 @@ export interface PaymentsStore {
   findByLicenseKey(licenseKey: string): Promise<PaidAudit | undefined>;
   /** The dossier bundle built by the server (agent/), the only thing seal will hash. */
   getBundle(auditId: string): Promise<unknown | undefined>;
+  savePendingCheckout(p: PendingCheckout): Promise<void>;
+  getPendingCheckout(auditId: string): Promise<PendingCheckout | undefined>;
 }
 
 interface State {
   events: string[];
   audits: Record<string, PaidAudit>;
+  pending?: Record<string, PendingCheckout>;
 }
 
 export class MemoryStore implements PaymentsStore {
@@ -47,6 +58,13 @@ export class MemoryStore implements PaymentsStore {
   }
   async findByLicenseKey(licenseKey: string): Promise<PaidAudit | undefined> {
     return Object.values(this.state.audits).find((a) => a.licenseKey === licenseKey);
+  }
+  async savePendingCheckout(p: PendingCheckout): Promise<void> {
+    (this.state.pending ??= {})[p.auditId] = p;
+    this.persist();
+  }
+  async getPendingCheckout(auditId: string): Promise<PendingCheckout | undefined> {
+    return this.state.pending?.[auditId];
   }
   bundles = new Map<string, unknown>(); // tests and demos: what agent/ would have stored
   async getBundle(auditId: string): Promise<unknown | undefined> {

@@ -76,6 +76,18 @@ export interface ProductEntity {
   [extra: string]: unknown;
 }
 
+/** License keys of a completed checkout (GET /v1/checkouts). The shape varies, so look in every known place. */
+export function licenseKeysOfCheckout(co: CheckoutEntity): string[] {
+  const c = co as any;
+  const lists = [c.license_keys, c.order?.license_keys, c.feature?.license_keys, c.license_key ? [c.license_key] : undefined];
+  for (const l of lists) {
+    if (!Array.isArray(l)) continue;
+    const keys = l.map((k: any) => (typeof k === "string" ? k : k?.key)).filter((k: unknown): k is string => typeof k === "string" && !!k);
+    if (keys.length) return keys;
+  }
+  return [];
+}
+
 /** The docs disagree on whether `instance` is an object or an array: always work with a list. */
 export function instancesOf(license: Pick<LicenseEntity, "instance">): LicenseInstance[] {
   const inst = license.instance;
