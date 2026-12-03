@@ -298,7 +298,7 @@ function AuditFlow() {
                 <span>CREEM fee ${e.creem.toFixed(2)}</span>
                 <span>Price ${e.price.toFixed(2)}</span>
                 <strong>Gross margin {(e.margin * 100).toFixed(1)}%</strong>
-                <span className="muted">Demo economics · AI cost not included</span>
+                <span className="muted">Demo economics · price before VAT · AI cost not included</span>
               </div>
             );
           })()}
@@ -397,7 +397,7 @@ function AuditFlow() {
               <span>CREEM fee ${econ.creem.toFixed(2)}</span>
               <span>Price ${econ.price.toFixed(2)}{plan === "pack5" ? " (pack of 5)" : ""}</span>
               <strong>Gross margin {(econ.margin * 100).toFixed(1)}%</strong>
-              <span className="muted">Demo economics · AI cost not included</span>
+              <span className="muted">Demo economics · price before VAT · AI cost not included</span>
             </div>
           )}
           <p className="muted">A record of what the page said and when. It is not legal advice.</p>
