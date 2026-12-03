@@ -135,3 +135,40 @@ test("private and local URLs are blocked", async () => {
   }
   assert.equal((await assertPublicUrl("https://openai.com/policies/terms-of-use")).hostname, "openai.com");
 });
+
+test("retries with Claude when Verda returns only unverified quotes", async () => {
+  const prevKey = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  try {
+    fakeKeenable();
+    const calls: (boolean | undefined)[] = [];
+    const retryExplain = async (_i: any, opts?: { forceClaude?: boolean }) => {
+      calls.push(opts?.forceClaude);
+      if (!opts?.forceClaude) {
+        return { clauses: [{ ...REFUND, before: "Invented Verda quote." }], llm: { provider: "verda" as const, model: "deepseek-4-1-flash-1017" } };
+      }
+      return { clauses: [REFUND], llm: { provider: "claude" as const, model: "claude-opus-5-5" } };
+    };
+    const { audit_id, clauses_total } = await createAudit(input, retryExplain);
+    assert.deepEqual(calls, [undefined, true]);
+    assert.equal(clauses_total, 1);
+    const saved = JSON.parse(readFileSync(join(process.env.DATA_DIR!, "audits", `${audit_id}.json`), "utf8"));
+    assert.equal(saved.bundle.llm.provider, "claude");
+  } finally {
+    if (prevKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = prevKey;
+  }
+});
+
+test("skips LLM when past and live passages have no differences", async () => {
+  fakeKeenable({
+    "/v1/fetch": { results: [{ title: "Terms", content: PAST, stale: false, usage: { cost: { amount_decimal: "0.004" } } }] },
+  });
+  let called = false;
+  const { clauses_total } = await createAudit(input, async () => {
+    called = true;
+    return { clauses: [REFUND], llm: { provider: "claude" as const, model: "fake" } };
+  });
+  assert.equal(called, false);
+  assert.equal(clauses_total, 0);
+});

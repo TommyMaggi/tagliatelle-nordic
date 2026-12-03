@@ -81,6 +81,8 @@ async function viaVerda(i: DiffInput): Promise<DiffOutput> {
     headers: { Authorization: `Bearer ${process.env.VERDA_INFERENCE_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
+      temperature: 0,
+      response_format: { type: "json_object" },
       max_tokens: 8000,
       messages: [
         { role: "system", content: SYSTEM },
@@ -112,8 +114,8 @@ async function viaClaude(i: DiffInput): Promise<DiffOutput> {
   return { clauses: parseClauses(text), llm: { provider: "claude", model: res.model } };
 }
 
-export async function explainChanges(input: DiffInput): Promise<DiffOutput> {
-  if (process.env.LLM_PROVIDER === "verda" && process.env.VERDA_INFERENCE_API_KEY) {
+export async function explainChanges(input: DiffInput, opts?: { forceClaude?: boolean }): Promise<DiffOutput> {
+  if (!opts?.forceClaude && process.env.LLM_PROVIDER === "verda" && process.env.VERDA_INFERENCE_API_KEY) {
     try {
       return await viaVerda(input);
     } catch (e) {
