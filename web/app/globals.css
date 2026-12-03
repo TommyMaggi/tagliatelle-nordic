@@ -151,3 +151,11 @@ blockquote.empty { color: var(--muted); font-style: italic; }
   .controls-btn { font-size: 12px; padding: 4px 10px; }
   .hero h1 { font-size: 34px; }
 }
+
+/* QR code on the sealed dossier */
+.sealed-body { display: flex; gap: 24px; align-items: flex-start; }
+.sealed-body .receipt { flex: 1; min-width: 0; }
+.sealed-body code { overflow-wrap: anywhere; }
+.seal-qr { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+.seal-qr svg { display: block; border-radius: 8px; margin-bottom: 6px; }
+@media (max-width: 760px) { .seal-qr { display: none; } }

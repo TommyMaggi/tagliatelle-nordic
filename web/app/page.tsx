@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Clauses from "./components/Clauses";
+import SealQr from "./components/SealQr";
 import { api, ApiError, closestVersion, explain, fmtDate, unitEconomics, type Audit, type Clause, type Version } from "./lib/api";
 
 // Pre-tested on Keenable Time Machine (docs/DEMO.md). A judge can type any other public page.
@@ -370,41 +371,44 @@ function AuditFlow() {
               </button>
             </div>
           </div>
-          <dl className="receipt">
-            <dt>Page</dt>
-            <dd>{bundle.url}</dd>
-            <dt>Asked about</dt>
-            <dd>{fmtDate(bundle.as_of)}</dd>
-            <dt>Saved copy used</dt>
-            <dd>
-              {fmtDate(bundle.acquired_at)} <span className="muted">({bundle.past_source === "internet_archive" ? "Internet Archive via Keenable" : "Keenable Time Machine"})</span>
-            </dd>
-            <dt>Fingerprint (SHA-256)</dt>
-            <dd>
-              <code>{seal.hash}</code>
-            </dd>
-            <dt>Seal id</dt>
-            <dd>
-              <code>{seal.instance_id}</code>
-            </dd>
-            <dt>License key</dt>
-            <dd>
-              {/* After a reload the server may return only the last 4 characters (license_key_hint). */}
-              <code>••••{(seal.license_key ?? seal.license_key_hint ?? "").slice(-4)}</code>{" "}
-              {seal.license_key && seal.license_key.length > 8 ? (
-                <button className="link" onClick={() => navigator.clipboard.writeText(seal.license_key!)}>
-                  Copy key
-                </button>
-              ) : (
-                <span className="muted">For security the page shows only the last 4 characters.</span>
-              )}
-              <span className="muted"> Keep it private: with a pack, it buys the remaining seals.</span>
-            </dd>
-            <dt>Archive session</dt>
-            <dd>
-              <code>{bundle.keenable_session_id}</code>
-            </dd>
-          </dl>
+          <div className="sealed-body">
+            <dl className="receipt">
+              <dt>Page</dt>
+              <dd>{bundle.url}</dd>
+              <dt>Asked about</dt>
+              <dd>{fmtDate(bundle.as_of)}</dd>
+              <dt>Saved copy used</dt>
+              <dd>
+                {fmtDate(bundle.acquired_at)} <span className="muted">({bundle.past_source === "internet_archive" ? "Internet Archive via Keenable" : "Keenable Time Machine"})</span>
+              </dd>
+              <dt>Fingerprint (SHA-256)</dt>
+              <dd>
+                <code>{seal.hash}</code>
+              </dd>
+              <dt>Seal id</dt>
+              <dd>
+                <code>{seal.instance_id}</code>
+              </dd>
+              <dt>License key</dt>
+              <dd>
+                {/* After a reload the server may return only the last 4 characters (license_key_hint). */}
+                <code>••••{(seal.license_key ?? seal.license_key_hint ?? "").slice(-4)}</code>{" "}
+                {seal.license_key && seal.license_key.length > 8 ? (
+                  <button className="link" onClick={() => navigator.clipboard.writeText(seal.license_key!)}>
+                    Copy key
+                  </button>
+                ) : (
+                  <span className="muted">Your full license key is on the CREEM receipt and in your purchase email.</span>
+                )}
+                <span className="muted"> Keep it private: with a pack, it buys the remaining seals.</span>
+              </dd>
+              <dt>Archive session</dt>
+              <dd>
+                <code>{bundle.keenable_session_id}</code>
+              </dd>
+            </dl>
+            <SealQr path={verifyHref!} />
+          </div>
           {econ && (
             <div className="ticker">
               <span>Keenable ${econ.keenable.toFixed(3)}</span>
