@@ -49,11 +49,14 @@ export default function AccountPage() {
   // Library state
   const [reports, setReports] = useState<SavedReportItem[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [claimId, setClaimId] = useState("");
   const [claimBusy, setClaimBusy] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const userId = user?.user_id ?? null;
 
   const loadReports = useCallback(async (q: string, st: StatusFilter) => {
     setLoadingReports(true);
@@ -66,12 +69,17 @@ export default function AccountPage() {
       if (res.status === 401) {
         setUser(null);
         setReports([]);
+        setLoadedOnce(false);
         return;
       }
       const data = (await res.json()) as { user?: PublicUser; reports?: SavedReportItem[]; error?: string };
       if (!res.ok) throw new Error(data.error || "Could not load saved reports");
-      if (data.user) setUser(data.user);
+      if (data.user) {
+        const next = data.user;
+        setUser((prev) => (prev && prev.user_id === next.user_id && prev.saved_count === next.saved_count ? prev : next));
+      }
       setReports(data.reports ?? []);
+      setLoadedOnce(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load saved reports");
     } finally {
@@ -90,12 +98,12 @@ export default function AccountPage() {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     const t = setTimeout(() => {
       void loadReports(query, statusFilter);
     }, 120);
     return () => clearTimeout(t);
-  }, [user, query, statusFilter, loadReports]);
+  }, [userId, query, statusFilter, loadReports]);
 
   async function submitAuth(e: React.FormEvent) {
     e.preventDefault();
@@ -136,6 +144,7 @@ export default function AccountPage() {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setReports([]);
+    setLoadedOnce(false);
     setExpandedId(null);
   }
 
@@ -342,7 +351,7 @@ export default function AccountPage() {
           </section>
 
           {/* Saved reports list */}
-          {loadingReports ? (
+          {loadingReports && !loadedOnce ? (
             <div className="card">Loading your saved reports…</div>
           ) : reports.length === 0 ? (
             <div className="card">
