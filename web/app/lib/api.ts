@@ -48,13 +48,13 @@ export const api = {
   getAudit: (audit_id: string) => call<{ audit: Audit }>(`/api/audit/${encodeURIComponent(audit_id)}`),
   verify: (license_key: string, instance_id: string, bundle?: unknown) =>
     call<{
-      status: string;
+      status: "valid" | "tampered" | "unknown_key" | "revoked" | "not_sealed" | string;
       valid: boolean;
-      licenseStatus?: string;
-      sealedHash?: string;
-      bundleHash?: string;
-      hashMatch?: boolean;
-      sealedAt?: string;
+      license_status: string | null;
+      sealed_hash: string | null;
+      bundle_hash: string | null;
+      hash_match: boolean | null;
+      sealed_at: string | null;
     }>("/api/verify", { method: "POST", body: JSON.stringify({ license_key, instance_id, bundle }) }),
   posture: () =>
     call<{
@@ -62,6 +62,37 @@ export const api = {
       audit_log: { events: number; head_hash: string; chain_valid: boolean };
     }>("/api/compliance/posture"),
 };
+
+// Plain-language messages for every error code the API can return.
+const MESSAGES: Record<string, string> = {
+  url_invalid: "That does not look like a web address. Paste the full link, starting with https://.",
+  invalid_url: "That does not look like a web address. Paste the full link, starting with https://.",
+  url_not_public: "That address is not a public web page.",
+  missing_keenable_key: "The archive service is not configured on this server.",
+  keenable_unreachable: "The archive service did not answer. Try again in a moment.",
+  versions_failed: "We could not list the saved copies of this page. Try again in a moment.",
+  not_captured: "There is no saved copy of the page on that date. Pick another date on the timeline.",
+  no_content: "The saved copy on that date is empty. Pick another date on the timeline.",
+  page_too_long: "This page is too long to compare in one pass. Try a more specific page, such as the terms or pricing page.",
+  archive_unavailable: "The backup archive did not answer. Try again in a moment.",
+  quotes_not_verified: "We could not confirm the quotes word for word, so we did not show them. Try another date.",
+  llm_failed: "The comparison step failed. Try again in a moment.",
+  audit_failed: "The comparison failed. Try another date or page.",
+  creem_error: "The payment service did not answer. Try again in a moment.",
+  checkout_failed: "We could not open the checkout. Try again in a moment.",
+  not_paid: "The payment is not confirmed yet.",
+  bundle_not_ready: "The dossier is still being prepared. Try again in a few seconds.",
+  no_activations_left: "This license key has no seals left. Buy a new pack to seal more dossiers.",
+  unknown_license_key: "This license key is not recognised.",
+  unknown_key: "This license key and seal id are not recognised.",
+  revoked: "This license key has been revoked or has expired.",
+  not_sealed: "This license key exists, but no dossier was sealed with it.",
+};
+
+export function explain(e: unknown): string {
+  if (e instanceof ApiError) return MESSAGES[e.code] ?? "Something went wrong. Try again in a moment.";
+  return e instanceof Error ? e.message : "Something went wrong. Try again in a moment.";
+}
 
 export const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

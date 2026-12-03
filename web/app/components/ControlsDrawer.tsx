@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, ApiError } from "../lib/api";
 
 type Posture = Awaited<ReturnType<typeof api.posture>>;
@@ -11,6 +12,19 @@ export default function ControlsDrawer() {
   const [open, setOpen] = useState(false);
   const [posture, setPosture] = useState<Posture | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      openRef.current?.focus();
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -21,7 +35,7 @@ export default function ControlsDrawer() {
         .then((p) => !stop && (setPosture(p), setError(null)))
         .catch((e) =>
           !stop &&
-          setError(e instanceof ApiError && e.status === 404 ? "Posture endpoint not deployed yet." : "Could not load controls."),
+          setError(e instanceof ApiError && e.status === 404 ? "The live control check is not available on this server." : "Could not load the controls. Retrying every 5 seconds."),
         );
     load();
     const t = setInterval(load, 5000);
@@ -35,14 +49,21 @@ export default function ControlsDrawer() {
 
   return (
     <>
-      <button className={`controls-btn ${posture ? (allOn ? "ok" : "warn") : ""}`} onClick={() => setOpen(!open)}>
-        SOC 2 / ISO 27001 controls
+      <button
+        ref={openRef}
+        className={`controls-btn ${posture ? (allOn ? "ok" : "warn") : ""}`}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls="controls-drawer"
+      >
+        Security controls
       </button>
-      {open && (
-        <aside className="drawer" role="dialog" aria-label="Security controls">
+      {open &&
+        createPortal(
+        <aside id="controls-drawer" className="drawer" role="dialog" aria-label="Security controls">
           <div className="drawer-head">
             <h2>Security controls</h2>
-            <button onClick={() => setOpen(false)} aria-label="Close">
+            <button ref={closeRef} onClick={() => setOpen(false)} aria-label="Close">
               ×
             </button>
           </div>
@@ -69,8 +90,9 @@ export default function ControlsDrawer() {
               </div>
             </>
           )}
-        </aside>
-      )}
+        </aside>,
+          document.body,
+        )}
     </>
   );
 }
