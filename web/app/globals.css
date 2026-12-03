@@ -520,3 +520,20 @@ mark { border-radius: 1px; }
 .flow-step summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
 .flow-more { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .flow-more .flow-proof { margin-top: 0; justify-self: start; }
+
+/* Account login/register & personal report library (/account) */
+.acct-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.acct-tabs .chip.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.acct-form { display: grid; gap: 12px; max-width: 460px; }
+.acct-form label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 500; }
+.acct-form input, .acct-bar input { font: inherit; font-family: var(--mono-font); padding: 9px 12px; border: 1px solid #a1a1aa; border-radius: 3px; background: var(--card); color: var(--ink); }
+.acct-form input:focus, .acct-bar input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.acct-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.acct-bar input { flex: 1 1 250px; }
+.acct-grid { display: grid; gap: 14px; }
+.acct-card { display: grid; gap: 10px; background: var(--card); border: 1px solid #d4d4d8; border-radius: 4px; padding: 18px; }
+.acct-pill-sealed { background: var(--verified-tint); color: var(--verified); border: 1px solid #a7f3d0; }
+.acct-pill-preview { background: var(--major-tint); color: var(--major); border: 1px solid #fde68a; }
+.acct-drawer { margin-top: 10px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.demo-account-strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 8px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
+

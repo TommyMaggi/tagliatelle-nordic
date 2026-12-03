@@ -63,6 +63,16 @@ function AuditFlow() {
   const asOfIso = `${asOf}T00:00:00Z`;
 
   const [versionsUrl, setVersionsUrl] = useState<string | null>(null);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { user?: { email?: string } | null } | null) => {
+        if (d?.user?.email) setAccountEmail(d.user.email);
+      })
+      .catch(() => {});
+  }, []);
 
   const fail = (e: unknown, back: Phase = "error") => {
     setPhase(back);
@@ -285,6 +295,19 @@ function AuditFlow() {
 
   return (
     <div className="page">
+      <div className="demo-account-strip">
+        {accountEmail ? (
+          <span>
+            Signed in as <strong>{accountEmail}</strong> — new audits auto-save to{" "}
+            <Link href="/account">My reports</Link>.
+          </span>
+        ) : (
+          <span>
+            Guest mode — works with no account. <Link href="/account">Sign in or register</Link> to save your audit history.
+          </span>
+        )}
+        <Link href="/account">Open library →</Link>
+      </div>
       {phase !== "sealed" && (
         <>
           <section className="hero">
