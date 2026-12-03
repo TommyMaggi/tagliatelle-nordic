@@ -12,7 +12,7 @@
 import { CreemError, licenseKeysOfCheckout, type CreemClient } from "./creem.ts";
 import { isPlan, PLANS } from "./products.ts";
 import { sealDossier, verifyDossier } from "./seal.ts";
-import type { PaymentsStore } from "./store.ts";
+import type { PaidAudit, PaymentsStore } from "./store.ts";
 import { parseEvent, readCheckoutCompleted, verifySignature } from "./webhook.ts";
 
 export interface PaymentsDeps {
@@ -118,7 +118,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
   // Fallback when the signed webhook has not arrived: ask CREEM about the checkout we opened for this audit.
   // Same result as the webhook (paid audit + license key), read from CREEM's API with our secret key.
   const lastPoll = new Map<string, number>();
-  async function reconcile(auditId: string) {
+  async function reconcile(auditId: string): Promise<PaidAudit | undefined> {
     const pending = await deps.store.getPendingCheckout(auditId);
     if (!pending) return undefined;
     const now = Date.now();
@@ -135,7 +135,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       }
       const again = await deps.store.getPaidAudit(auditId); // the webhook may have landed meanwhile
       if (again) return again;
-      const paid = { auditId, plan: pending.plan, checkoutId: pending.checkoutId, licenseKey: key, paidAt: new Date().toISOString() };
+      const paid: PaidAudit = { auditId, plan: pending.plan, checkoutId: pending.checkoutId, licenseKey: key, paidAt: new Date().toISOString() };
       await deps.store.savePaidAudit(paid);
       log("audit paid (checkout poll, no webhook)", { auditId, checkout: pending.checkoutId });
       return paid;
@@ -169,7 +169,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
     const bundle = await deps.store.getBundle(b.audit_id);
     if (bundle === undefined || bundle === null) return json(409, { error: "bundle_not_ready" });
     const givenKey = typeof b.license_key === "string" && b.license_key.length <= 200 ? b.license_key : undefined;
-    let a = (await deps.store.getPaidAudit(b.audit_id)) ?? (givenKey ? undefined : await reconcile(b.audit_id));
+    let a: PaidAudit | undefined = (await deps.store.getPaidAudit(b.audit_id)) ?? (givenKey ? undefined : await reconcile(b.audit_id));
     if (a && givenKey && givenKey !== a.licenseKey) return json(403, { error: "license_key does not belong to this audit" });
     if (a?.sealed) return json(200, { instance_id: a.sealed.instanceId, hash: a.sealed.hash, license_key: a.licenseKey, already: true });
     if (!a && givenKey) {
