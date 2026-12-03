@@ -16,6 +16,11 @@ const config: NextConfig = {
   // The repo already has its own AGENTS.md; do not generate one in web/.
   agentRules: false,
   typescript: { ignoreBuildErrors: false },
+  // CREEM's success_url returns to /?audit_id=...&paid=1 (payments/handlers.ts). The tool now lives at /demo,
+  // so that return, and old dossier links, go there with the same query.
+  async redirects() {
+    return [{ source: "/", has: [{ type: "query", key: "audit_id" }], destination: "/demo", permanent: false }];
+  },
 };
 
 export default config;

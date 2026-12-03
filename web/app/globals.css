@@ -169,7 +169,6 @@ blockquote { margin: 0; font-size: 14px; line-height: 1.5; border-radius: 6px; p
   .top { padding: 10px 14px; gap: 10px; }
   .top nav { gap: 10px; }
   .top nav a { font-size: 13px; }
-  .top nav a[href="/"] { display: none; }
   .wordmark .sub { display: none; }
   .controls-btn { font-size: 12px; padding: 4px 10px; }
   .hero h1 { font-size: 34px; }
@@ -194,3 +193,46 @@ body {
 .card { box-shadow: none; }
 .hero h1 { font-weight: 800; letter-spacing: -0.035em; }
 .verdict h2::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; vertical-align: middle; background: currentColor; }
+
+/* Landing page */
+.landing { gap: 28px; }
+.land-hero { padding: 24px 0 8px; }
+.land-hero h1 { font-size: 52px; max-width: 900px; }
+.land-hero .buy { margin-top: 22px; }
+.eyebrow { font-family: var(--mono-font); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 0; }
+.section-title { font-size: 22px; letter-spacing: -0.02em; margin: 0 0 14px; }
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.vs > div { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.vs > div:first-child { background: var(--removed-tint); border-color: #fecaca; }
+.vs > div:last-child { background: var(--verified-tint); border-color: #a7f3d0; }
+.vs ul, .limits ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
+.label { font-family: var(--mono-font); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; counter-reset: s; }
+.flow-step { position: relative; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--minor); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; opacity: 0; transform: translateY(8px); animation: flow-in 0.5s ease forwards; }
+.flow-step:nth-child(2) { animation-delay: 0.15s; } .flow-step:nth-child(3) { animation-delay: 0.3s; }
+.flow-step:nth-child(4) { animation-delay: 0.45s; } .flow-step:nth-child(5) { animation-delay: 0.6s; }
+.flow-step:not(:last-child)::after { content: "→"; position: absolute; right: -11px; top: 22px; color: var(--muted); font-weight: 700; background: var(--bg); line-height: 1; z-index: 1; }
+.flow-step.who-keenable { border-top-color: var(--accent); }
+.flow-step.who-creem { border-top-color: var(--verified); }
+.flow-step strong { font-size: 15px; line-height: 1.25; }
+.flow-step p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.flow-n { font-family: var(--mono-font); font-size: 12px; color: var(--muted); }
+.flow-who { font-family: var(--mono-font); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--ink); }
+.who-keenable .flow-who { color: var(--accent); }
+.who-creem .flow-who { color: var(--verified); }
+.flow-proof { font-family: var(--mono-font); font-size: 11px; color: var(--ink); background: var(--raised); border-radius: 6px; padding: 4px 6px; margin-top: auto; }
+@keyframes flow-in { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .flow-step { animation: none; opacity: 1; transform: none; } }
+.when, .creem-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 20px; }
+.creem-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.when p, .creem-grid p { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.creem-grid > div { border-left: 3px solid var(--verified); padding-left: 12px; }
+.limits { border-left: 3px solid var(--major); }
+.cta { text-align: center; padding: 24px 0 8px; display: grid; justify-items: center; gap: 12px; }
+.cta h2 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+@media (max-width: 900px) {
+  .flow { grid-template-columns: 1fr; }
+  .flow-step:not(:last-child)::after { content: "↓"; right: auto; left: 18px; top: auto; bottom: -15px; }
+  .land-hero h1 { font-size: 36px; }
+  .vs, .when { grid-template-columns: 1fr; }
+}
