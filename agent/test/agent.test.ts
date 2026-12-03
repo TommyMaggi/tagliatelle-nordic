@@ -195,3 +195,13 @@ test("a missing Claude key is reported as such", async () => {
     Object.assign(process.env, saved);
   }
 });
+
+test("a saved copy newer than the asked date is refused", async () => {
+  fakeKeenable();
+  const ask = (as_of: string, acquired_at: string) => createAudit({ ...input, as_of, acquired_at }, explain);
+  await assert.rejects(ask("2024-06-01T00:00:00Z", "2026-02-27T10:00:00Z"), { code: "snapshot_after_as_of", status: 422 });
+  // The copy Keenable really returns is checked too: here it is from May, after the April date.
+  await assert.rejects(ask("2024-04-01T00:00:00Z", "2024-04-01T00:00:00Z"), { code: "snapshot_after_as_of" });
+  // Later on the asked day is fine.
+  await ask("2024-05-01T00:00:00Z", "2024-05-01T08:00:00Z");
+});
