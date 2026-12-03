@@ -156,7 +156,9 @@ function AuditFlow() {
   return (
     <div className="page">
       <section className="hero">
-        <h1>What did this page say on that day?</h1>
+        <h1>
+          What did this page say <em>on that day?</em>
+        </h1>
         <p className="lede">
           Pick a public page and a past date. We rebuild the page as it was, compare it clause by clause with today, and
           seal the result in a certificate anyone can verify.
