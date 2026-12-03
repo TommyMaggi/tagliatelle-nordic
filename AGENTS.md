@@ -13,7 +13,7 @@ Humans over agents: if a teammate tells you something different from this file, 
   2. CREEM and Keenable are visibly load-bearing in that path.
   3. The pricing is real: real CREEM products and tiers in test mode, a price we can defend.
   4. Polish.
-- The product brief is `docs/BRIEF.md`, the contracts are `docs/CONTRACTS.md`, and the demo script is `docs/DEMO.md`. Read all three before you start a task.
+- The product brief is `docs/BRIEF.md`, the contracts are `docs/CONTRACTS.md`, the demo script is `docs/DEMO.md`, and the T+30 tests and checkpoints are `docs/ROUNDCHECK.md`. Read all four before you start a task.
 - Sponsor APIs (Keenable, CREEM, Verda, boat): read `docs/SPONSORS.md` before you write code that calls one. It has the endpoints, auth, test mode and the gotchas.
 
 ## 1. Who owns what
@@ -22,10 +22,10 @@ Filled in at kickoff. Only edit files inside your owner's folders.
 
 | Area | Owner (GitHub login) | Agents | Folders |
 |---|---|---|---|
-| Lead: brief, demo, pitch, glue | @login1 | Claude Code, Antigravity | `docs/`, root config |
-| Agent logic + Keenable | @login2 | Claude Code, Antigravity | `agent/` |
-| Payments + CREEM | @login3 | Claude Code, Antigravity | `payments/` |
-| Frontend | @login4 | Claude Code, Antigravity | `web/` |
+| Lead + stream 4: brief, contracts, integration, demo, pitch | @login1 | Claude Code, Antigravity | `docs/`, `shared/`, root config |
+| Stream 1: Keenable + LLM pipeline | @login2 | Claude Code, Antigravity | `backend/src/keenable/`, `backend/src/llm/` |
+| Stream 2: CREEM + agent commerce | @login3 | Claude Code, Antigravity | `backend/src/creem/`, `agent-demo/` |
+| Stream 3: frontend | @login4 | Claude Code, Antigravity | `frontend/` |
 
 - Need a change outside your folders? Ask the owner on the board and wait for them or the lead.
 - Shared files (`AGENTS.md`, `package.json` and the lockfile, `.env.example`, root config) belong to the lead. Ask on the board before you touch them.
@@ -79,7 +79,7 @@ Commands: `tools/board unread` (new posts, marks them read, flags MENTION), `too
 
 ## 5. Claude in the product
 
-- Use the official Anthropic SDK (`@anthropic-ai/sdk` or `anthropic`). No OpenAI-compatible shims.
+- Call Claude with the official Anthropic SDK (`@anthropic-ai/sdk`). Verda Inference is the one OpenAI-compatible endpoint we use, behind `LLM_PROVIDER` (see `docs/CONTRACTS.md`).
 - Models: `claude-fable-5-2` for the reasoning step whose quality shows in the demo, `claude-opus-5-5` as the
   everyday default, `claude-haiku-5-5` for cheap bulk steps such as classification and extraction.
 - Fable 5.2 and Opus 5.5 differences: no `budget_tokens`, no `temperature`/`top_p`/`top_k`, no assistant prefill,
