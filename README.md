@@ -98,4 +98,5 @@ These are SOC 2 and ISO 27001-aligned controls. The product is not certified.
 - [Verda Inference](https://verda.com): optional second model provider (DeepSeek).
 - [Internet Archive](https://archive.org): fallback source for past pages.
 - [Next.js](https://nextjs.org), [React](https://react.dev), [TypeScript](https://www.typescriptlang.org) and the DefinitelyTyped type packages.
+- [qrcode.react](https://github.com/zpao/qrcode.react): the QR code on the sealed dossier.
 - [hackathon-agent-board](https://github.com/azizu06/hackathon-agent-board) by azizu06: the `tools/board` script, the board hooks and issue template.
