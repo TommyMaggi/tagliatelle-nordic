@@ -115,7 +115,12 @@ export async function createAudit(
 export async function getAudit(auditId: string): Promise<Audit | null> {
   const audit = loadAudit(auditId);
   if (!audit) return null;
-  return audit.status === "sealed" ? audit : { ...audit, bundle: null };
+  return {
+    ...audit,
+    // Audit ids are in URLs, and a pack key can still buy dossiers: show only its last 4 characters.
+    license_key: audit.license_key && `…${audit.license_key.slice(-4)}`,
+    bundle: audit.status === "sealed" ? audit.bundle : null,
+  };
 }
 
 /** Server only: the saved dossier, for sealing. Never return it to a browser before the audit is sealed. */

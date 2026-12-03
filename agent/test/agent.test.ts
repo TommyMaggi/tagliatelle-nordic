@@ -90,7 +90,8 @@ test("createAudit saves the full dossier and getAudit hides it until sealed", as
   assert.equal(saved.bundle.keenable_request_ids.length, 3);
   assert.equal((await getAudit(audit_id))!.bundle, null);
 
-  writeFileSync(path, JSON.stringify({ ...saved, status: "sealed" }));
+  writeFileSync(path, JSON.stringify({ ...saved, status: "sealed", license_key: "AAAAA-BBBBB-12345" }));
+  assert.equal((await getAudit(audit_id))!.license_key, "…2345");
   assert.equal((await getAudit(audit_id))!.bundle!.past_text, PAST);
 });
 
