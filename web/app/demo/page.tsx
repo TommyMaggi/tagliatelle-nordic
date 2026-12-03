@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Clauses, { NOT_NOW, NOT_THEN, Quote } from "../components/Clauses";
@@ -15,6 +15,7 @@ const SAMPLES = [
 ];
 
 const STEPS = ["Snapshot on that date", "Page today", "Context before that date", "Clause-by-clause diff"];
+const SEAL_STEPS = ["Confirming payment with CREEM", "Sealing dossier fingerprint on CREEM", "Loading sealed dossier"];
 
 type Phase = "idle" | "versions" | "auditing" | "preview" | "paying" | "sealing" | "seal-failed" | "sealed" | "error";
 
@@ -40,6 +41,17 @@ function AuditFlow() {
   const [audit, setAudit] = useState<Audit | null>(null);
   const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key?: string; license_key_hint?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [sealStep, setSealStep] = useState<0 | 1 | 2>(0);
+  const [sealElapsed, setSealElapsed] = useState(0);
+  const sealAttempt = useRef(0);
+  const didMount = useRef(false);
+  const timelineRef = useRef<HTMLHeadingElement>(null);
+  const auditingRef = useRef<HTMLElement>(null);
+  const previewRef = useRef<HTMLHeadingElement>(null);
+  const sealingRef = useRef<HTMLHeadingElement>(null);
+  const sealFailedRef = useRef<HTMLHeadingElement>(null);
+  const sealedRef = useRef<HTMLHeadingElement>(null);
 
   const asOfIso = `${asOf}T00:00:00Z`;
 
@@ -59,6 +71,7 @@ function AuditFlow() {
       setPicked(null);
       setPreview([]);
       setPreviewMeta(null);
+      setPayError(null);
       if (phase !== "versions") setPhase("idle");
     }
   }
@@ -71,6 +84,7 @@ function AuditFlow() {
     setAsOf(v.acquired_at.slice(0, 10));
   }
   function reset() {
+    sealAttempt.current += 1;
     window.history.replaceState(null, "", "/demo");
     setVersions(null);
     setVersionsUrl(null);
@@ -81,6 +95,7 @@ function AuditFlow() {
     setSeal(null);
     setAuditId(null);
     setError(null);
+    setPayError(null);
     setPhase("idle");
   }
 
@@ -118,6 +133,7 @@ function AuditFlow() {
   async function runAudit() {
     if (!picked || !versionsUrl) return;
     setError(null);
+    setPayError(null);
     setPhase("auditing");
     setElapsed(0);
     const t0 = Date.now();
@@ -141,24 +157,36 @@ function AuditFlow() {
   async function pay(plan: "single" | "pack5") {
     if (!auditId || !versionsUrl) return;
     setError(null);
+    setPayError(null);
     setPlan(plan);
     setPhase("paying");
     try {
       const r = await api.checkout(auditId, versionsUrl, asOfIso, plan);
       window.location.href = r.checkout_url;
     } catch (e) {
-      fail(e, "preview");
+      setPhase("preview");
+      setPayError(explain(e));
     }
   }
 
   // Back from the CREEM checkout: wait for the signed webhook, seal, then load the full dossier.
   const finish = useCallback(async (id: string) => {
+    const attempt = ++sealAttempt.current;
     setAuditId(id);
     setError(null);
+    setPayError(null);
+    setSealStep(0);
+    setSealElapsed(0);
     setPhase("sealing");
+    const t0 = Date.now();
+    const tick = setInterval(() => {
+      if (attempt === sealAttempt.current) setSealElapsed((Date.now() - t0) / 1000);
+    }, 250);
     try {
       for (let i = 0; i < 40; i++) {
+        if (attempt !== sealAttempt.current) return;
         const s = await api.paymentStatus(id);
+        if (attempt !== sealAttempt.current) return;
         if (s.paid) {
           if (s.plan === "pack5") setPlan("pack5");
           break;
@@ -166,9 +194,14 @@ function AuditFlow() {
         await new Promise((r) => setTimeout(r, 1500));
         if (i === 39) throw new Error("CREEM has not confirmed the payment yet. Try again in a minute.");
       }
+      if (attempt !== sealAttempt.current) return;
+      setSealStep(1);
       const sealed = await api.seal(id);
+      if (attempt !== sealAttempt.current) return;
       setSeal(sealed);
+      setSealStep(2);
       const { audit } = await api.getAudit(id);
+      if (attempt !== sealAttempt.current) return;
       if (!audit.bundle) throw new Error("The dossier was sealed but could not be loaded. Try again in a moment.");
       setAudit(audit);
       if (audit.bundle) {
@@ -177,8 +210,11 @@ function AuditFlow() {
       }
       setPhase("sealed");
     } catch (e) {
+      if (attempt !== sealAttempt.current) return;
       setError(explain(e));
       setPhase("seal-failed");
+    } finally {
+      clearInterval(tick);
     }
   }, []);
 
@@ -186,6 +222,31 @@ function AuditFlow() {
     const id = params.get("audit_id");
     if (id && params.get("paid")) finish(id);
   }, [params, finish]);
+
+  useEffect(() => {
+    if (!didMount.current) {
+      didMount.current = true;
+      return;
+    }
+    const target =
+      phase === "auditing"
+        ? auditingRef.current
+        : phase === "preview"
+          ? previewRef.current
+          : phase === "sealing"
+            ? sealingRef.current
+            : phase === "seal-failed"
+              ? sealFailedRef.current
+              : phase === "sealed"
+                ? sealedRef.current
+                : phase === "idle" && versions
+                  ? timelineRef.current
+                  : null;
+    if (!target) return;
+    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    target.focus({ preventScroll: true });
+  }, [phase, versions]);
 
   const years = useMemo(() => {
     const by = new Map<string, Version[]>();
@@ -253,7 +314,7 @@ function AuditFlow() {
 
       {versions && (
         <section className="card">
-          <h2>
+          <h2 ref={timelineRef} tabIndex={-1}>
             {versions.length} saved {versions.length === 1 ? "copy" : "copies"} of this page
             <span className="muted"> · Keenable Time Machine</span>
           </h2>
@@ -323,7 +384,7 @@ function AuditFlow() {
       )}
 
       {phase === "auditing" && (
-        <section className="card" aria-live="polite">
+        <section ref={auditingRef} tabIndex={-1} className="card" aria-live="polite">
           <ol className="steps">
             {STEPS.map((s) => (
               <li key={s}>{s}</li>
@@ -336,7 +397,7 @@ function AuditFlow() {
 
       {(phase === "preview" || phase === "paying") && (
         <section className="card">
-          <h2>
+          <h2 ref={previewRef} tabIndex={-1}>
             {previewMeta?.clauses_total === 0
               ? "No changes to terms, prices or policies"
               : `Free preview: ${preview.length}${previewMeta?.clauses_total != null ? ` of ${previewMeta.clauses_total}` : ""} changes`}
@@ -380,6 +441,11 @@ function AuditFlow() {
                 5 dossiers for $99
               </button>
             </div>
+            {payError && (
+              <p className="error" role="alert">
+                {payError}
+              </p>
+            )}
           </div>
           )}
           <button className="link" onClick={reset}>
@@ -390,12 +456,36 @@ function AuditFlow() {
 
       {phase === "sealing" && (
         <section className="card" aria-live="polite">
-          <p>Payment received. Confirming it with CREEM, then sealing the dossier…</p>
+          <h2 ref={sealingRef} tabIndex={-1}>
+            Payment received
+          </h2>
+          <ol className="steps">
+            {SEAL_STEPS.map((s, i) => (
+              <li key={s} className={i < sealStep ? "done" : i === sealStep ? "now" : ""}>
+                {s}
+              </li>
+            ))}
+          </ol>
+          <p className="muted">
+            {sealStep === 0 && sealElapsed >= 15
+              ? `Still waiting for CREEM (${sealElapsed.toFixed(0)} s).`
+              : `${sealElapsed.toFixed(0)} s`}
+          </p>
+          {sealElapsed >= 15 && auditId && (
+            <div className="buy">
+              <button className="ghost" onClick={() => finish(auditId)}>
+                Retry now
+              </button>
+            </div>
+          )}
         </section>
       )}
 
       {phase === "seal-failed" && auditId && (
         <section className="card">
+          <h2 ref={sealFailedRef} tabIndex={-1}>
+            Sealing did not finish
+          </h2>
           <p>Your payment is safe: the dossier is kept on our side and can be sealed again.</p>
           <div className="buy">
             <button className="primary" onClick={() => finish(auditId)}>
@@ -416,7 +506,7 @@ function AuditFlow() {
           <p className="eyebrow">{new URL(bundle.url).hostname.replace(/^www\./, "")}</p>
           {bundle.clauses[0] ? (
             <>
-              <h1>{bundle.clauses[0].topic}</h1>
+              <h1 ref={sealedRef} tabIndex={-1}>{bundle.clauses[0].topic}</h1>
               <p className="lede">{bundle.clauses[0].impact}</p>
               <div className="finding-pair">
                 <div className="then">
@@ -434,7 +524,7 @@ function AuditFlow() {
               </div>
             </>
           ) : (
-            <h1>No changes to terms, prices or policies</h1>
+            <h1 ref={sealedRef} tabIndex={-1}>No changes to terms, prices or policies</h1>
           )}
         </section>
       )}
@@ -502,7 +592,7 @@ function AuditFlow() {
               </div>
             </details>
           )}
-          <p className="muted">A record of what the page said and when. It is not legal advice.</p>
+          <p className="muted">Shows this dossier is unchanged since sealing; not legal advice.</p>
           <Clauses clauses={bundle.clauses} beforeLabel={fmtDate(bundle.acquired_at)} afterLabel="Today" />
           {bundle.context.length > 0 && (
             <>
