@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { checkClauses, comparePassages } from "../diff.ts";
-import { createAudit, getAudit, getVersions } from "../index.ts";
+import { assertPublicUrl, createAudit, getAudit, getVersions } from "../index.ts";
 
 const PAST = "# Refunds\nYou can ask for a refund within 30 days. Support is free.\nFee: 2.9% per sale.";
 const LIVE = "## Refunds\n\nAll sales are final. Support is **free**.\n\nFee: 3.4% per sale.\n\nWe may train AI on your data.";
@@ -87,10 +87,10 @@ test("createAudit saves the full dossier and getAudit hides it until sealed", as
   const saved = JSON.parse(readFileSync(path, "utf8"));
   assert.equal(saved.bundle.keenable_cost_usd, "0.012");
   assert.equal(saved.bundle.keenable_request_ids.length, 3);
-  assert.equal((await getAudit(audit_id)).audit.bundle, null);
+  assert.equal((await getAudit(audit_id))!.bundle, null);
 
   writeFileSync(path, JSON.stringify({ ...saved, status: "sealed" }));
-  assert.equal((await getAudit(audit_id)).audit.bundle!.past_text, PAST);
+  assert.equal((await getAudit(audit_id))!.bundle!.past_text, PAST);
 });
 
 test("falls back to the Internet Archive while Time Machine is disabled, and says so", async () => {
@@ -113,8 +113,24 @@ test("errors carry a code the API can return", async () => {
   fakeKeenable({ "/v1/time-machine/fetch": { results: [{ status: "not_captured" }] } });
   await assert.rejects(createAudit(input, explain), { code: "not_captured", status: 422 });
   await assert.rejects(getVersions({ url: "ftp://x" }), { code: "invalid_url" });
-  await assert.rejects(getAudit("../secret"), { code: "audit_not_found" });
+  assert.equal(await getAudit("../secret"), null);
   fakeKeenable();
   const invented = async () => ({ clauses: [{ ...REFUND, before: "Invented." }], llm: { provider: "claude" as const, model: "fake" } });
   await assert.rejects(createAudit(input, invented), { code: "quotes_not_verified" });
+});
+
+test("private and local URLs are blocked", async () => {
+  for (const url of [
+    "http://localhost",
+    "http://169.254.169.254/latest/meta-data",
+    "http://10.0.0.1",
+    "http://2130706433", // 127.0.0.1 as a number
+    "http://[::1]/",
+    "http://[::ffff:10.0.0.1]/",
+    "http://printer.local",
+    "http://user:pass@example.com",
+  ]) {
+    await assert.rejects(assertPublicUrl(url), { code: "url_not_public", status: 400 }, url);
+  }
+  assert.equal((await assertPublicUrl("https://openai.com/policies/terms-of-use")).hostname, "openai.com");
 });
