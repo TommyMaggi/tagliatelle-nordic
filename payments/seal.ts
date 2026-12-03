@@ -61,7 +61,9 @@ export async function verifyDossier(
     if (e instanceof CreemError && e.status === 410) return { status: "revoked", valid: false };
     throw e;
   }
-  const inst = instancesOf(lic).find((i) => i.id === instanceId) ?? instancesOf(lic)[0];
+  // Only the instance asked for: never fall back to another activation of the same key.
+  const inst = instancesOf(lic).find((i) => i.id === instanceId);
+  if (!inst) return { status: "not_sealed", valid: false, licenseStatus: lic?.status };
   const name = inst?.name ?? "";
   if (!name.startsWith(HASH_PREFIX)) return { status: "not_sealed", valid: false, licenseStatus: lic.status };
   const sealedHash = name.slice(HASH_PREFIX.length);

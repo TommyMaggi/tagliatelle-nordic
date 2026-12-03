@@ -102,6 +102,7 @@ export function licenseKeysOfCheckout(co: CheckoutEntity): string[] {
 
 /** The docs disagree on whether `instance` is an object or an array: always work with a list. */
 export function instancesOf(license: Pick<LicenseEntity, "instance">): LicenseInstance[] {
+  if (!license || typeof license !== "object") return [];
   const inst = license.instance;
   if (!inst) return [];
   return Array.isArray(inst) ? inst : [inst];
