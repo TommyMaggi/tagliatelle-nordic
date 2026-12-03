@@ -33,7 +33,6 @@ function AuditFlow() {
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [picked, setPicked] = useState<Version | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [step, setStep] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [auditId, setAuditId] = useState<string | null>(null);
   const [preview, setPreview] = useState<Clause[]>([]);
@@ -108,12 +107,10 @@ function AuditFlow() {
     if (!picked || !versionsUrl) return;
     setError(null);
     setPhase("auditing");
-    setStep(0);
+    setElapsed(0);
     const t0 = Date.now();
     const tick = setInterval(() => {
-      const s = (Date.now() - t0) / 1000;
-      setElapsed(s);
-      setStep(Math.min(STEPS.length - 1, Math.floor(s / 3.5)));
+      setElapsed((Date.now() - t0) / 1000);
     }, 200);
     try {
       const effectiveAsOf = picked.acquired_at.slice(0, 10) > asOf ? `${picked.acquired_at.slice(0, 10)}T00:00:00Z` : asOfIso;
@@ -297,13 +294,12 @@ function AuditFlow() {
       {phase === "auditing" && (
         <section className="card" aria-live="polite">
           <ol className="steps">
-            {STEPS.map((s, i) => (
-              <li key={s} className={i < step ? "done" : i === step ? "now" : ""}>
-                {s}
-              </li>
+            {STEPS.map((s) => (
+              <li key={s}>{s}</li>
             ))}
           </ol>
-          <p className="muted">{elapsed.toFixed(1)} s</p>
+          {/* The server answers once, at the end: we do not know which step is done, so we do not tick any. */}
+          <p className="muted">Working on these steps: {elapsed.toFixed(1)} s</p>
         </section>
       )}
 

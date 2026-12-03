@@ -76,6 +76,7 @@ const MESSAGES: Record<string, string> = {
   versions_failed: "We could not list the saved copies of this page. Try again in a moment.",
   not_captured: "There is no saved copy of the page on that date. Pick another date on the timeline.",
   no_content: "The saved copy on that date is empty. Pick another date on the timeline.",
+  live_page_unreadable: "We found the saved copy, but this site does not let us read its page today, so there is nothing to compare with. Try the site's terms, privacy or pricing page.",
   page_text_incomplete: "The archive returned only part of this page, so we stopped instead of comparing half a page. Try again, or pick another date.",
   page_too_long: "This page is too long to compare in one pass. Try a more specific page, such as the terms or pricing page.",
   archive_unavailable: "The backup archive did not answer. Try again in a moment.",
