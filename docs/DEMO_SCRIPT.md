@@ -11,7 +11,7 @@ Every case below was checked on the live Keenable Time Machine API on 3 Dec 2026
 
 | Time | What we say | What the screen shows |
 |---|---|---|
-| 0:00–0:10 | "In June 2024 Adobe changed its terms and its users panicked about AI. Can you prove what the terms said the day you signed?" | Home page |
+| 0:00–0:10 | "Your supplier changed its terms after you signed. Can you prove what they said that day?" | Home page |
 | 0:10–0:25 | "Keenable Time Machine keeps dated copies of the web. Listing them is free." Click **Notion pricing**, then **Find saved copies**. | Timeline: 19 monthly copies, the 19 May 2024 copy picked for 1 Jun 2024 |
 | 0:25–0:45 | Click **Compare with today** and keep talking while it runs (about 15 s): "Claude compares the two versions clause by clause, and our code checks every quote word for word against Keenable's text, so nothing is invented." | Steps ticking, then the free preview |
 | 0:45–0:55 | Read the first clause: in 2024 "your account will be credited", today "you will not receive credit". "That is money a finance team can claim, with proof." | Preview, clause 1, critical |
@@ -21,18 +21,24 @@ Every case below was checked on the live Keenable Time Machine API on 3 Dec 2026
 
 If the payment step is slow: switch to tab 2 (sealed Notion dossier) and go straight to **Check this seal**.
 
+## Why not Adobe live
+
+Keenable's live read of adobe.com/legal/terms.html is unstable today: some reads drop bold words ("is **never**
+reviewed" arrived as "is reviewed") or return 3,593 of about 78,000 characters. The agent now refuses an incomplete
+read (`page_text_incomplete`, PR #31), but a complete read takes 24 to 42 s. Adobe goes on a slide with the quotes
+we checked by hand; Notion and OpenAI run live.
+
 ## If a judge names a page
 
 - Paste it and pick a date. It works when the timeline shows saved copies; if it shows none, say so and pick
-  **Adobe terms** (lead case: the 2024 copy has no promise on AI training, today it says "We will not use your
-  Content to train generative AI models…").
+  **Notion pricing**.
 - Avoid pricing pages whose layout changed a lot (stripe.com/pricing, github.com/pricing): a text diff sees prices
   that only moved.
 - Fast backup: **OpenAI terms**, about 10 s.
 
 ## Video (2 minutes)
 
-Same path as above on Adobe terms, then the 15-second agent moment if the buyer agent is ready
+Same path as above on Notion pricing, then a slide with the checked Adobe quotes, then the 15-second agent moment if the buyer agent is ready
 (`node --env-file=.env.local buyer-agent/buy.ts https://www.notion.so/pricing 2024-06-01` with a pack-of-5 key):
 an agent buys and verifies a dossier with no human, and gets HTTP 402 when the pack is spent.
 

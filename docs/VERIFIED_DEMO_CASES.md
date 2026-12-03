@@ -7,7 +7,7 @@ listing the saved copies is free.
 
 All 10 pages we tried answer `200` on `/v1/time-machine/versions` with 8 to 25 monthly copies since 2023.
 
-## 1. Adobe General Terms of Use: the AI training promise (lead case)
+## 1. Adobe General Terms of Use: the AI training promise (slide only, not live)
 
 - Page: `https://www.adobe.com/legal/terms.html`, date **1 Jun 2024**, saved copy `acquired_at` **2024-03-01T09:03:11Z** (15 copies since 2023).
 - Why it lands: in June 2024 Adobe's terms update caused a public backlash about access to users' content for AI.
@@ -17,16 +17,18 @@ All 10 pages we tried answer `200` on `/v1/time-machine/versions` with 8 to 25 m
   - "This license does not give us permission to train generative AI models with your or your customers’ content."
   - "You have the right to opt out of us performing Content Analytics using your Content…"
 - Disputes: the arbitration sentence now adds "…and also its Mass Arbitration Procedures and Guidelines…".
+- Not live on stage: Keenable's live read of this page sometimes drops bold words or most of the text (Andrea,
+  3 Dec); the agent now refuses incomplete reads, but a complete audit takes 24 to 42 s.
 - Plain diff: 42 sentences edited, 31 removed, 153 added. Many edits are renames ("Additional Terms" became
   "Product Specific Terms"); the AI audit must lead with the AI and arbitration clauses.
 
-## 2. Notion pricing: credit for removed members withdrawn (clearest one-liner)
+## 2. Notion pricing: credit for removed members withdrawn (lead case, live)
 
 - Page: `https://www.notion.so/pricing`, date **1 Jun 2024**, saved copy `acquired_at` **2024-05-19T02:55:42Z** (19 copies). Found by Andrea.
 - 2024: "If you removed members, your account will be credited in the same way."
 - Today: "If you removed members, you will not receive credit but instead will still have use of that seat for a different user for the remainder of the billing period."
 - Also changed: "Notion AI Writing Suite" data sharing now goes to "AI subprocessors" instead of "our partners".
-- Claude audit (Andrea's run): 8 changes in about 18 s. Start it while talking.
+- Claude audit on boat (Nicola): 9 clauses in 15 s, Keenable $0.012; the credit clause is the first free-preview clause, critical.
 
 ## 3. OpenAI Terms of Use: fast backup
 
