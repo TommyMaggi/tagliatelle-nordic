@@ -65,6 +65,7 @@ export default function Clauses({ clauses, beforeLabel, afterLabel }: {
 }) {
   return (
     <div className="clauses">
+      <p className="diff-legend muted">Highlights mark words that differ; colour is not good or bad.</p>
       <div className="clause-head">
         <span />
         <span>{beforeLabel}</span>

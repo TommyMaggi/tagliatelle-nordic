@@ -103,6 +103,7 @@ button, .primary, .ghost { font: inherit; cursor: pointer; }
 
 /* Clause diff: the past in blue, today neutral. Green is only for "verified". */
 .clauses { display: grid; gap: 10px; }
+.diff-legend { margin: 0 0 2px; font-size: 12.5px; }
 .clause-head { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 12px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
 .clause { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--minor); border-radius: 4px; padding: 12px; }
 .clause.sev-critical { border-left-color: var(--removed); }
@@ -115,13 +116,14 @@ blockquote { margin: 0; font-size: 14px; line-height: 1.5; border-radius: 6px; p
 mark { background: #fde68a; color: inherit; font-weight: 600; border-radius: 3px; padding: 0 2px; }
 .clause blockquote:nth-of-type(1) mark, .then mark { background: #bfdbfe; }
 .clause blockquote.empty { color: var(--muted); font-style: italic; background: var(--raised); border-color: var(--line); }
-.badge { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; border-radius: 4px; padding: 2px 6px; margin-right: 6px; background: var(--raised); color: var(--minor); }
+.badge { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; border-radius: 4px; padding: 2px 6px; margin-right: 6px; background: var(--raised); color: #52525b; }
 .badge.sev-critical { background: var(--removed-tint); color: var(--removed); }
 .badge.sev-major { background: var(--major-tint); color: var(--major); }
 
 /* Paywall */
 .paywall { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line); flex-wrap: wrap; }
 .paywall p { margin: 4px 0 0; max-width: 520px; }
+.paywall .error { flex-basis: 100%; max-width: none; margin: 4px 0 0; }
 .buy { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Sealed dossier */
@@ -178,6 +180,8 @@ mark { background: #fde68a; color: inherit; font-weight: 600; border-radius: 3px
   .wordmark .sub { display: none; }
   .controls-btn { font-size: 12px; padding: 4px 10px; }
   .hero h1 { font-size: 34px; }
+  .receipt { grid-template-columns: 1fr; gap: 2px; }
+  .receipt dt { margin-top: 8px; }
 }
 
 /* Pencil-rewind direction: technical grid and typewriter labels */
