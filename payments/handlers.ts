@@ -9,7 +9,7 @@
 //                             request is ignored); 409 bundle_not_ready, 402 not_paid | no_activations_left,
 //                             403 if the key belongs to another paid audit
 //   POST /api/verify          {license_key, instance_id, bundle?}     -> VerifyResult
-import { CreemError, creemUrl, licenseKeysOfCheckout, type CreemClient } from "./creem.ts";
+import { CreemError, licenseKeysOfCheckout, type CreemClient } from "./creem.ts";
 import { isPlan, PLANS } from "./products.ts";
 import { sealDossier, verifyDossier } from "./seal.ts";
 import type { PaymentsStore } from "./store.ts";
@@ -61,7 +61,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       const input = {
         product_id: deps.productIds[plan],
         request_id: b.audit_id,
-        success_url: creemUrl(`${deps.appUrl.replace(/\/+$/, "")}/?audit_id=${encodeURIComponent(b.audit_id)}&paid=1`),
+        success_url: `${deps.appUrl.replace(/\/+$/, "")}/?audit_id=${encodeURIComponent(b.audit_id)}&paid=1`,
         metadata,
       };
       let co;
@@ -70,7 +70,7 @@ export function createPaymentsHandlers(deps: PaymentsDeps) {
       } catch (e) {
         // A local APP_URL (no public host) can be refused as success_url. Open the checkout anyway: the buyer
         // returns by hand, and status still learns about the payment from CREEM (checkout poll).
-        if (!(e instanceof CreemError && e.status === 400 && /success_url/i.test(JSON.stringify(e.body)))) throw e;
+        if (!(e instanceof CreemError && e.status === 400 && /url/i.test(JSON.stringify(e.body)))) throw e;
         log("CREEM refused success_url, checkout opened without it", { success_url: input.success_url });
         const { success_url: _drop, ...rest } = input;
         co = await deps.creem.createCheckout(rest);

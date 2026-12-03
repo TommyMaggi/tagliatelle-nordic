@@ -78,14 +78,13 @@ export interface ProductEntity {
   [extra: string]: unknown;
 }
 
-/** CREEM rejects "localhost" in success URLs ("must be a URL address": it wants a TLD or an IP). Same page via 127.0.0.1. */
-export function creemUrl(u: string): string {
+/** Seen on CREEM Test Mode: /v1/checkouts accepts http://localhost but refuses 127.0.0.1, while /v1/products refuses
+ *  any local default_success_url. So a local URL is only ever sent as a checkout's success_url. */
+export function isLocalUrl(u: string): boolean {
   try {
-    const url = new URL(u);
-    if (url.hostname === "localhost") url.hostname = "127.0.0.1";
-    return url.toString();
+    return /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$/.test(new URL(u).hostname);
   } catch {
-    return u;
+    return true;
   }
 }
 

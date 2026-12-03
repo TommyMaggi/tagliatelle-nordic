@@ -30,8 +30,8 @@ function fakeCreem() {
       const co = checkouts.get(new URL(String(url)).searchParams.get("checkout_id") ?? "");
       return co ? ok(co) : err(404);
     }
-    if (path === "/v1/checkouts" && /localhost|127\.0\.0\.1/.test(String(body.success_url ?? ""))) {
-      return new Response(JSON.stringify({ status: 400, message: ["success_url must be a URL address"] }), { status: 400 });
+    if (path === "/v1/checkouts" && /127\.0\.0\.1/.test(String(body.success_url ?? ""))) {
+      return new Response(JSON.stringify({ status: 400, message: ["URL must be valid, e.g., http://localhost or http://example.com"] }), { status: 400 });
     }
     if (path === "/v1/checkouts") {
       const id = "ch_" + ++n;
@@ -94,6 +94,11 @@ test("webhook signature: valid, wrong secret, altered body, garbage", () => {
   assert.equal(verifySignature(raw + " ", sig, SECRET), false);
   assert.equal(verifySignature(raw, "abc", SECRET), false);
   assert.equal(verifySignature(raw, null, SECRET), false);
+});
+
+test("products: a local APP_URL is never sent as default_success_url (CREEM refuses it)", () => {
+  assert.equal(productInputs("http://localhost:3000").single.default_success_url, undefined);
+  assert.equal(productInputs("https://asof.example.com").single.default_success_url, "https://asof.example.com");
 });
 
 test("products: single = 1 seal at $29, pack5 = 5 seals at $99, one-time, license key feature", () => {
@@ -240,7 +245,7 @@ test("no webhook: status asks CREEM for the checkout, then seal works (demo with
 test("checkout still opens when CREEM refuses a local success_url", async () => {
   const f = fakeCreem();
   const logs: string[] = [];
-  const h = createPaymentsHandlers({ creem: f.creem, store: new MemoryStore(), webhookSecret: SECRET, productIds: { single: "prod_s", pack5: "prod_p" }, appUrl: "http://localhost:3000", log: (m) => logs.push(m) });
+  const h = createPaymentsHandlers({ creem: f.creem, store: new MemoryStore(), webhookSecret: SECRET, productIds: { single: "prod_s", pack5: "prod_p" }, appUrl: "http://127.0.0.1:3000", log: (m) => logs.push(m) });
   const r = await h.checkout(post("/api/checkout", { audit_id: "aud_loc", plan: "single" }));
   assert.equal(r.status, 200);
   assert.ok(logs.some((l) => l.includes("without it")));
