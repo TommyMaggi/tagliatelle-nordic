@@ -189,6 +189,10 @@ changed since it was sealed; it does not prove that the archived copy is authent
 Tommaso (lead, product and interface), Andrea (Keenable and the comparison agent), Giorgio (CREEM payments
 and seal), Nicola (integration, buyer agent, deploy).
 
+## License
+
+MIT, see [LICENSE](LICENSE). Sponsor APIs are used under their own terms.
+
 ## Credits
 
 - [Keenable](https://keenable.ai): Time Machine, search and fetch.
