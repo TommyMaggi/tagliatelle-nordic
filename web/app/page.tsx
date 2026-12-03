@@ -38,7 +38,7 @@ function AuditFlow() {
   const [preview, setPreview] = useState<Clause[]>([]);
   const [previewMeta, setPreviewMeta] = useState<{ acquired_at?: string; keenable_cost_usd?: string; clauses_total?: number; seconds: number } | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
-  const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key: string } | null>(null);
+  const [seal, setSeal] = useState<{ instance_id: string; hash: string; license_key?: string; license_key_hint?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const asOfIso = `${asOf}T00:00:00Z`;
@@ -389,10 +389,15 @@ function AuditFlow() {
             </dd>
             <dt>License key</dt>
             <dd>
-              <code>••••{seal.license_key.slice(-4)}</code>{" "}
-              <button className="link" onClick={() => navigator.clipboard.writeText(seal.license_key)}>
-                Copy key
-              </button>
+              {/* After a reload the server may return only the last 4 characters (license_key_hint). */}
+              <code>••••{(seal.license_key ?? seal.license_key_hint ?? "").slice(-4)}</code>{" "}
+              {seal.license_key && seal.license_key.length > 8 ? (
+                <button className="link" onClick={() => navigator.clipboard.writeText(seal.license_key!)}>
+                  Copy key
+                </button>
+              ) : (
+                <span className="muted">For security the full key is shown only right after payment.</span>
+              )}
               <span className="muted"> Keep it private: with a pack, it buys the remaining seals.</span>
             </dd>
             <dt>Archive session</dt>

@@ -41,7 +41,7 @@ export const api = {
       `/api/payments/status?audit_id=${encodeURIComponent(audit_id)}`,
     ),
   seal: (audit_id: string) =>
-    call<{ instance_id: string; hash: string; license_key: string; seals_used?: number; seals_total?: number }>(
+    call<{ instance_id: string; hash: string; license_key?: string; license_key_hint?: string; seals_used?: number; seals_total?: number }>(
       "/api/seal",
       { method: "POST", body: JSON.stringify({ audit_id }) },
     ),
