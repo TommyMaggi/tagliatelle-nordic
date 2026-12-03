@@ -74,7 +74,14 @@ if (buy.status === 402 && "checkout_url" in buy.data) {
   log("402", `pack used up. A human can buy 5 more dossiers here: ${buy.data.checkout_url}`);
   process.exit(1);
 }
-if (buy.status !== 200 || !("audit" in buy.data)) throw new Error(`buy-audit: HTTP ${buy.status} ${JSON.stringify(buy.data)}`);
+if (buy.status === 403) {
+  log("403", "this license key is not known to CREEM: check BUYER_LICENSE_KEY (a pack5 key bought in test mode)");
+  process.exit(1);
+}
+if (buy.status !== 200 || !("audit" in buy.data)) {
+  log("error", `buy-audit answered HTTP ${buy.status} ${JSON.stringify(buy.data)}`);
+  process.exit(1);
+}
 const audit = buy.data.audit;
 if (audit.status !== "sealed" || !audit.bundle || !audit.instance_id) throw new Error(`audit ${audit.audit_id} not sealed`);
 const b = audit.bundle;
