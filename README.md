@@ -47,7 +47,7 @@ Cost and margin per dossier, with VAT: [payments/README.md](payments/README.md).
 | CREEM | No payment and no license key, so there is no seal to verify |
 
 If Time Machine is not available, the past text is read from the Internet Archive through Keenable, and the dossier
-says so. If a page cannot be read completely, the audit stops instead of certifying a wrong text.
+says so. If a page cannot be read completely, the audit stops instead of sealing a wrong text.
 
 ## Run it
 
