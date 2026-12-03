@@ -398,7 +398,7 @@ function AuditFlow() {
                     Copy key
                   </button>
                 ) : (
-                  <span className="muted">For security the full key is shown only right after payment.</span>
+                  <span className="muted">For security the page shows only the last 4 characters.</span>
                 )}
                 <span className="muted"> Keep it private: with a pack, it buys the remaining seals.</span>
               </dd>
