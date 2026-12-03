@@ -14,6 +14,7 @@ const SAMPLES = [
   { label: "OpenAI terms", url: "https://openai.com/policies/terms-of-use/" },
 ];
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const STEPS = ["Snapshot on that date", "Page today", "Context before that date", "Clause-by-clause diff"];
 const SEAL_STEPS = ["Confirming payment with CREEM", "Sealing dossier fingerprint on CREEM", "Loading sealed dossier"];
 
@@ -323,6 +324,14 @@ function AuditFlow() {
           ) : (
             <>
               <div className="timeline">
+                <div className="year months" aria-hidden="true">
+                  <span />
+                  <div className="ticks">
+                    {MONTHS.map((m) => (
+                      <span key={m}>{m}</span>
+                    ))}
+                  </div>
+                </div>
                 {years.map(([y, vs]) => (
                   <div key={y} className="year">
                     <span className="year-label">{y}</span>
@@ -334,6 +343,7 @@ function AuditFlow() {
                           aria-label={`Saved copy of ${fmtDate(v.acquired_at)}`}
                           aria-pressed={picked?.acquired_at === v.acquired_at}
                           className={`tick ${picked?.acquired_at === v.acquired_at ? "on" : ""}`}
+                          style={{ gridColumn: Number(v.acquired_at.slice(5, 7)) }}
                           onClick={() => pickVersion(v)}
                         />
                       ))}

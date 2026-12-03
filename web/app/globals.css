@@ -72,7 +72,7 @@ main { padding: 24px 16px 48px; }
 button, .primary, .ghost { font: inherit; cursor: pointer; }
 .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 4px; padding: 10px 16px; font-weight: 600; text-decoration: none; display: inline-block; }
 .primary:hover { background: #1e40af; }
-.primary:disabled, .ghost:disabled { opacity: 0.45; cursor: default; }
+.primary:disabled, .ghost:disabled { opacity: 0.45; cursor: not-allowed; }
 .ghost { background: var(--card); border: 1px solid #d4d4d8; color: var(--ink); border-radius: 4px; padding: 10px 16px; font-weight: 600; text-decoration: none; display: inline-block; }
 .ghost:hover { border-color: var(--ink); }
 .link { background: none; border: 0; padding: 0; margin-top: 14px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; justify-self: start; }
@@ -81,6 +81,7 @@ button, .primary, .ghost { font: inherit; cursor: pointer; }
 .testmode { font-size: 12px; color: #1e3a8a; background: var(--accent-tint); border: 1px dashed #93c5fd; border-radius: 6px; padding: 6px 10px; }
 
 /* Timeline of saved copies: the blue mark is the as_of cursor */
+h2[tabindex="-1"]:focus { outline: none; } /* focused by script after a state change */
 .timeline { display: grid; gap: 8px; }
 .year { display: grid; grid-template-columns: 48px 1fr; align-items: center; }
 .year-label { font-family: var(--mono-font); font-size: 12px; color: var(--muted); }
@@ -154,6 +155,7 @@ mark { background: #fde68a; color: inherit; font-weight: 600; border-radius: 3px
 .controls-btn.ok { border-color: #a7f3d0; color: var(--verified); background: var(--verified-tint); }
 .controls-btn.warn { border-color: #fecaca; color: var(--removed); background: var(--removed-tint); }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; background: var(--card); border-left: 1px solid var(--line); padding: 20px; box-shadow: -8px 0 32px rgba(9, 9, 11, 0.12); overflow: auto; z-index: 10; }
+.scrim { position: fixed; inset: 0; background: rgba(9, 9, 11, 0.35); z-index: 9; }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; }
 .drawer-head h2 { margin: 0; font-size: 18px; }
 .drawer-head button { border: 0; background: none; font-size: 22px; color: var(--ink); }
@@ -163,7 +165,7 @@ mark { background: #fde68a; color: inherit; font-weight: 600; border-radius: 3px
 .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; display: inline-block; }
 .dot.on { background: var(--verified); }
 .dot.off { background: var(--removed); }
-.chain { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; }
+.chain { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; }
 
 @media (max-width: 760px) {
   .form { grid-template-columns: 1fr; }
@@ -451,6 +453,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -0.03em; }
 .primary, .ghost { border-radius: 3px; font-weight: 700; letter-spacing: -0.01em; }
 .primary { box-shadow: 3px 3px 0 var(--ink); }
 .primary:not(:disabled):active { box-shadow: 1px 1px 0 var(--ink); transform: translate(2px, 2px); }
+.primary:disabled { box-shadow: none; }
 .card, .flow-step, .use-card, .price-card, .kpis > div, .controls-list li, .vs > div { border-radius: 4px; }
 .card { border-color: #d4d4d8; }
 .specimen { transform: none; border-radius: 4px; }
@@ -458,8 +461,9 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -0.03em; }
 
 /* Timeline: date stamps in mono, the chosen copy clearly boxed */
 .timeline { font-family: var(--mono-font); }
-.ticks { gap: 3px; }
-.tick { width: 12px; height: 26px; border-radius: 1px; background: #e4e4e7; border: 1px solid #d4d4d8; transition: background 0.1s, transform 0.1s; }
+.ticks { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+.months .ticks { font-size: 11px; color: var(--muted); text-align: center; }
+.tick { width: 100%; height: 26px; border-radius: 1px; background: #e4e4e7; border: 1px solid #d4d4d8; transition: background 0.1s, transform 0.1s; }
 .tick:hover { background: #bfdbfe; border-color: var(--accent); }
 .tick.on { background: var(--accent); border-color: var(--ink); box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); transform: scaleY(1.15); }
 
