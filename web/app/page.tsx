@@ -9,7 +9,6 @@ import { api, ApiError, closestVersion, explain, fmtDate, unitEconomics, type Au
 // Pre-tested on Keenable Time Machine (docs/DEMO.md). A judge can type any other public page.
 // Verified demo cases (docs/VERIFIED_DEMO_CASES.md): real saved copies and real changes on Keenable Time Machine.
 const SAMPLES = [
-  { label: "Adobe terms", url: "https://www.adobe.com/legal/terms.html" },
   { label: "Notion pricing", url: "https://www.notion.so/pricing" },
   { label: "OpenAI terms", url: "https://openai.com/policies/terms-of-use/" },
 ];
