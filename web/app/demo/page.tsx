@@ -15,7 +15,12 @@ const SAMPLES = [
 ];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const STEPS = ["Snapshot on that date", "Page today", "Context before that date", "Clause-by-clause diff"];
+const STEPS = [
+  { id: "snapshot", label: "Snapshot on that date" },
+  { id: "today", label: "Page today" },
+  { id: "context", label: "Context before that date" },
+  { id: "diff", label: "Clause-by-clause diff" },
+];
 const SEAL_STEPS = ["Confirming payment with CREEM", "Sealing dossier fingerprint on CREEM", "Loading sealed dossier"];
 
 type Phase = "idle" | "versions" | "auditing" | "preview" | "paying" | "sealing" | "seal-failed" | "sealed" | "error";
@@ -36,6 +41,7 @@ function AuditFlow() {
   const [picked, setPicked] = useState<Version | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [elapsed, setElapsed] = useState(0);
+  const [stepsDone, setStepsDone] = useState<string[]>([]);
   const [auditId, setAuditId] = useState<string | null>(null);
   const [preview, setPreview] = useState<Clause[]>([]);
   const [previewMeta, setPreviewMeta] = useState<{ acquired_at?: string; keenable_cost_usd?: string; clauses_total?: number; seconds: number } | null>(null);
@@ -137,20 +143,31 @@ function AuditFlow() {
     setPayError(null);
     setPhase("auditing");
     setElapsed(0);
+    setStepsDone([]);
     const t0 = Date.now();
-    const tick = setInterval(() => {
-      setElapsed((Date.now() - t0) / 1000);
-    }, 200);
+    const tick = setInterval(() => setElapsed((Date.now() - t0) / 1000), 200);
+    // The circles fill only when the server says a step is finished.
+    let running = true;
+    const poll = setInterval(
+      () => api.progress(versionsUrl, picked.acquired_at).then((d) => running && d.length && setStepsDone(d), () => {}),
+      400,
+    );
     try {
       const effectiveAsOf = picked.acquired_at.slice(0, 10) > asOf ? `${picked.acquired_at.slice(0, 10)}T00:00:00Z` : asOfIso;
       const r = await api.audit(versionsUrl, effectiveAsOf, picked.acquired_at);
+      const seconds = (Date.now() - t0) / 1000;
+      running = false;
+      setStepsDone(STEPS.map((s) => s.id));
+      await new Promise((done) => setTimeout(done, 600)); // let the last circle fill before the result appears
       setAuditId(r.audit_id);
       setPreview(r.preview);
-      setPreviewMeta({ acquired_at: r.acquired_at, keenable_cost_usd: r.keenable_cost_usd, clauses_total: r.clauses_total, seconds: (Date.now() - t0) / 1000 });
+      setPreviewMeta({ acquired_at: r.acquired_at, keenable_cost_usd: r.keenable_cost_usd, clauses_total: r.clauses_total, seconds });
       setPhase("preview");
     } catch (e) {
       fail(e, "idle");
     } finally {
+      running = false;
+      clearInterval(poll);
       clearInterval(tick);
     }
   }
@@ -400,12 +417,18 @@ function AuditFlow() {
       {phase === "auditing" && (
         <section ref={auditingRef} tabIndex={-1} className="card" aria-live="polite">
           <ol className="steps">
-            {STEPS.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
+            {STEPS.map((s, i) => {
+              const done = stepsDone.includes(s.id);
+              // Working: both reads start together; the context and the diff start when both are in.
+              const started = i < 2 || (stepsDone.includes("snapshot") && stepsDone.includes("today"));
+              return (
+                <li key={s.id} className={done ? "done" : started ? "now" : ""}>
+                  {s.label}
+                </li>
+              );
+            })}
           </ol>
-          {/* The server answers once, at the end: we do not know which step is done, so we do not tick any. */}
-          <p className="muted">Working on these steps: {elapsed.toFixed(1)} s</p>
+          <p className="muted">{elapsed.toFixed(1)} s</p>
         </section>
       )}
 
