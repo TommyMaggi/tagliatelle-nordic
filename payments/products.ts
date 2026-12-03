@@ -1,4 +1,4 @@
-// AsOfAudit pricing on CREEM (Test Mode). Upserted by external_id, so the setup script can run any number of times.
+// AsItWas pricing on CREEM (Test Mode). Upserted by external_id, so the setup script can run any number of times.
 // single: $29, one License Key with 1 activation  = 1 sealed dossier
 // pack5:  $99, one License Key with 5 activations = 5 sealed dossiers (each seal is one activation)
 import type { Plan } from "./store.ts";
