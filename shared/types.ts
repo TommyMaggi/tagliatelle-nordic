@@ -45,7 +45,13 @@ export type VersionsRequest = { url: string; from?: string; to?: string; collaps
 export type VersionsResponse = { url: string; versions: Version[] };
 
 export type AuditRequest = { url: string; as_of: string; acquired_at: string };
-export type AuditResponse = { audit_id: string; preview: Clause[] };
+export type AuditResponse = {
+  audit_id: string;
+  preview: Clause[]; // first 2 clauses, free
+  acquired_at: string; // the snapshot actually used (show this, not the date picked in the timeline)
+  keenable_cost_usd: string; // Keenable cost of this audit, for the cost ticker
+  clauses_total: number; // how many clauses the paid dossier holds
+};
 export type GetAuditResponse = { audit: Audit };
 
 export type CheckoutRequest = { audit_id: string; url: string; as_of: string; plan: Plan };
