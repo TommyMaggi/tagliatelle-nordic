@@ -1,5 +1,8 @@
 import type { Clause } from "../lib/api";
 
+// Display only: the sealed dossier keeps the exact text.
+const clean = (t: string) => t.replace(/\s*\(opens in a new (window|tab)\)/gi, "").trim();
+
 const changeLabel: Record<Clause["change"], string> = {
   added: "Added",
   removed: "Removed",
@@ -27,8 +30,8 @@ export default function Clauses({ clauses, beforeLabel, afterLabel }: {
             <h3>{c.topic}</h3>
             <p className="impact">{c.impact}</p>
           </div>
-          <blockquote className={c.before ? "" : "empty"}>{c.before ?? "Not in the page on that date."}</blockquote>
-          <blockquote className={c.after ? "" : "empty"}>{c.after ?? "Not in the page today."}</blockquote>
+          <blockquote className={c.before ? "" : "empty"}>{c.before ? clean(c.before) : "Not in the page on that date."}</blockquote>
+          <blockquote className={c.after ? "" : "empty"}>{c.after ? clean(c.after) : "Not in the page today."}</blockquote>
         </article>
       ))}
     </div>
