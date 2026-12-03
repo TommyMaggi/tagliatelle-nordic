@@ -77,6 +77,7 @@ const MESSAGES: Record<string, string> = {
   page_too_long: "This page is too long to compare in one pass. Try a more specific page, such as the terms or pricing page.",
   archive_unavailable: "The backup archive did not answer. Try again in a moment.",
   quotes_not_verified: "We could not confirm the quotes word for word, so we did not show them. Try another date.",
+  missing_llm_key: "The AI comparison is not configured on this server: an API key is missing. This is a setup problem, not something to retry.",
   llm_failed: "The comparison step failed. Try again in a moment.",
   audit_failed: "The comparison failed. Try another date or page.",
   creem_error: "The payment service did not answer. Try again in a moment.",
