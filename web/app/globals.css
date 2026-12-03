@@ -141,3 +141,13 @@ blockquote.empty { color: var(--muted); font-style: italic; }
 .tick:hover { background: var(--gold-lo); }
 .tick.on { background: var(--gold-grad); }
 .verdict.red h2, .verdict.green h2 { font-family: ui-serif, "Iowan Old Style", Georgia, serif; font-weight: 500; font-size: 22px; }
+
+.brand, .top nav a, .controls-btn { white-space: nowrap; }
+@media (max-width: 560px) {
+  .top { padding: 12px 14px; gap: 10px; }
+  .top nav { gap: 10px; }
+  .top nav a { font-size: 13px; }
+  .top nav a[href="/"] { display: none; }
+  .controls-btn { font-size: 12px; padding: 4px 10px; }
+  .hero h1 { font-size: 34px; }
+}
