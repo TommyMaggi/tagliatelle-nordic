@@ -2,7 +2,7 @@
 
 Tick a box only after a real command proved it, and write the command or PR next to it.
 
-- [ ] **M0, live validation:** Keenable Time Machine `versions` 200 on the team org (Nicola, 11:13, 12/12 calls), Claude API from `agent/smoke.ts` (Nicola, 11:13), CREEM test checkout + seal + verify (`payments/smoke-creem.ts`, Giorgio, 11:16). Open: merge #7 -> #4 -> #10 -> #11 -> #12 on `main`.
+- [x] **M0, live validation:** Keenable Time Machine `versions` 200 on the team org (Nicola, 11:13, 12/12 calls), Claude API from `agent/smoke.ts` (Nicola, 11:13), CREEM test checkout + seal + verify (`payments/smoke-creem.ts`, Giorgio, 11:16). Merged #7 -> #4 -> #10 -> #11 -> #12 -> #16 on `main`; UI calls the real routes and shows the live controls (checked in the browser).
 - [ ] **M1, first visible slice:** `npm run dev` in `web/` -> URL -> real timeline from `/api/versions` -> real clause diff preview from `/api/audit` with the Keenable cost.
 - [ ] **M2, CREEM and certificate:** $29 checkout -> signed webhook -> seal (activation named after the SHA-256) -> public `/verify` green, red on a tampered bundle. Webhook registered on the boat URL.
 - [ ] **M3, agent and enterprise polish:** `buyer-agent/buy.ts` buys with a pack5 key and verifies, 402 when the pack is spent; hash-chained audit log + `/api/compliance/posture` + controls drawer in the UI; demo pages pre-tested (`docs/DEMO.md`).
