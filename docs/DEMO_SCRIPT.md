@@ -48,8 +48,17 @@ stage, not the one-line impact Claude writes under them.
 
 ## Video (2 minutes)
 
-Same path as above on Notion pricing, then a slide with the checked Adobe quotes, then the 15-second agent moment if the buyer agent is ready
-(`node --env-file=.env.local buyer-agent/buy.ts https://www.notion.so/pricing 2024-06-01` with a pack-of-5 key):
+Recorded on 3 Dec 2026 on the boat URL (1:57, screen only; the voice-over is added on top). Same path as the live demo,
+on a UK online retailer's terms (saved copy of 19 Jun 2021 against today, 12 changes).
+The voice-over says "a company", not the retailer's name. Every change it reads is in the sealed dossier
+(`aud_8b3b77e4162b4c0493f7`, seal `lki_1LYRc3cng20LjyhFxa2yPL`): returns cut from 100 to 30 days, free shipping from
+£19.90 to £39.00, customers with high returns can be barred for up to 12 months, gift cards capped at £170 and valid
+for 5 years, orders placed by bots can be cancelled.
+
+Before publishing the video, blur or cut the checkout frames that show a teammate's e-mail address and the saved-card
+Google Pay button.
+
+If there is time, add the 15-second agent clip (Nicola's recording of `buyer-agent/buy.ts` with a pack-of-5 key):
 an agent buys and verifies a dossier with no human, and gets HTTP 402 when the pack is spent.
 
 ## What we never say

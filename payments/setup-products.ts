@@ -1,4 +1,4 @@
-// Creates (or updates) the two AsOfAudit products in CREEM Test Mode and prints their ids
+// Creates (or updates) the two AsItWas products in CREEM Test Mode and prints their ids
 // for PRODUCT_SINGLE_ID / PRODUCT_PACK5_ID. Safe to run again: upsert by external_id.
 //   node --env-file-if-exists=.env.local payments/setup-products.ts
 import { createCreemClient, CREEM_TEST_BASE } from "./creem.ts";

@@ -1,4 +1,4 @@
-# payments/ — CREEM for AsOfAudit
+# payments/ — CREEM for AsItWas
 
 Owner: Giorgio (issue #3). TypeScript with no dependencies: Node 22.6+ runs the `.ts` files directly.
 
